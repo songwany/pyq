@@ -626,31 +626,20 @@
     </div>
   </div>
 
-  <!-- 3. Ordered 1-9 Save Modal -->
+  <!-- 3. Ultra-Simple Ordered 1-9 Save Modal (No Browser Jump Clutter!) -->
   <div class="modal-bg" id="exportModal">
     <div class="modal" style="max-width:460px;">
       <button class="modal-x" onclick="closeModal('exportModal')">×</button>
-      <h3>🎉 无水印切图已就绪（按 ①～⑨ 顺序发图）</h3>
-      <p class="sub" id="exportSubDesc">点下方按钮可批量存图；也可<b>点开或长按下方任意单张图</b>直接存入手机相册：</p>
+      <h3>🎉 无水印切图已就绪</h3>
+      <p class="sub" id="exportSubDesc" style="font-size:13px;color:#e6e6f0;margin-bottom:10px;line-height:1.5;">
+        👆 按 <b>①～⑨ 顺序</b>点开（或长按）下方每张图保存到手机：
+      </p>
 
-      <div class="webview-tip" id="webviewTip">
-        <div style="margin-bottom:7px;">
-          💡 <b>聊天窗口存图最稳 2 种方式：</b><br/>
-          ① 点下方按钮<b>全屏左右滑保存</b>，或直接<b>长按下方每张图</b>存手机；<br/>
-          ② 想去系统浏览器一键批量下 9 张？点右上角「···」选<b>在浏览器打开</b>（或复制下方专属链接去浏览器粘贴），您换好的照片会自动同步过去！
-        </div>
-        <button type="button" class="btn btn-sm" id="copyBrowserLinkBtn" style="width:100%;border-color:rgba(245,185,66,0.55);color:#ffe09e;background:#111119;" onclick="copyExportBrowserLink()">
-          📋 复制专属同步下载链接（去浏览器打开即刻批量下9张）
-        </button>
-      </div>
-
-      <button class="btn btn-primary" id="primarySaveAllBtn" style="font-size:14.5px;padding:12px;" onclick="saveAllNineSmart()">
-        📲 一键批量保存 ①～⑨ 全部图片（9张）
+      <button class="btn btn-primary" id="primarySaveAllBtn" style="font-size:14px;padding:11px;margin-bottom:4px;" onclick="saveAllNineSmart()">
+        📲 点开第 ① 张大图 · 左右滑依次保存（9张）
       </button>
 
-      <div id="stepDlHint" style="display:none;margin-top:7px;font-size:11.5px;color:#ffd984;text-align:center;line-height:1.5;">
-        💡 若您的手机自带浏览器每次只弹 1 张下载框，<b>继续连点上方大按钮</b>（或直接点下面任意小图）即可按 ②～⑨ 顺序存完！
-      </div>
+      <div id="stepDlHint" style="display:none;"></div>
 
       <div class="export-grid9" id="exportGrid9"></div>
     </div>
@@ -1095,11 +1084,6 @@
       updateCaptionText();
       initCropperDrag();
       if (IS_LOCAL) document.getElementById('devBar').style.display = 'block';
-      if (IS_INAPP_WEBVIEW) {
-        document.getElementById('webviewTip').style.display = 'block';
-        const pBtn = document.getElementById('primarySaveAllBtn');
-        if (pBtn) pBtn.textContent = '📲 全屏大图左右滑快速存相册（9张）';
-      }
       if (state.cardCode) document.getElementById('cardInput').value = state.cardCode;
       updateQuotaUI();
 
@@ -2679,8 +2663,8 @@
       const pBtn = document.getElementById('primarySaveAllBtn');
       if (pBtn) {
         pBtn.textContent = IS_INAPP_WEBVIEW
-          ? '📲 全屏大图左右滑快速存相册（9张）'
-          : '📲 一键批量保存 ①～⑨ 全部图片（9张）';
+          ? '📲 点开第 ① 张大图 · 左右滑依次保存（9张）'
+          : '📲 按 ①～⑨ 顺序逐张保存（点下方小图秒下）';
       }
     }
 
@@ -2746,7 +2730,7 @@
       }
       box.innerHTML = displayUrls.map((u, idx) => `
         <div class="exp-cell" onclick="previewExportTile(${idx})">
-          <span class="exp-num" id="expBadge_${idx}">第 ${CIRCLED[idx]} 张</span>
+          <span class="exp-num" id="expBadge_${idx}">${state.downloadedTiles[idx] ? '✅ ' : ''}第 ${CIRCLED[idx]} 张</span>
           <img src="${u}" alt="第${idx + 1}张" />
         </div>
       `).join('');
@@ -2755,6 +2739,7 @@
     function previewExportTile(idx) {
       const list = (state.exportHttpsUrls && state.exportHttpsUrls.length === 9) ? state.exportHttpsUrls : state.exportUrlsCache;
       if (!list || !list.length) return;
+      markTileDownloadedUI(idx);
       if (typeof WeixinJSBridge !== 'undefined' && state.exportHttpsUrls.length === 9) {
         WeixinJSBridge.invoke('imagePreview', {
           current: state.exportHttpsUrls[idx] || state.exportHttpsUrls[0],
@@ -2882,43 +2867,18 @@
         if (err && err.name === 'AbortError') return;
       }
 
-      // 3. Android / PC System Browser: 100% Real HTTPS URLs (Android DownloadManager requires https://, rejects blob:!)
+      // 3. Outside chat WebView: clean 1-by-1 real HTTPS download (100% reliable on every Android/PC browser!)
       if (!IS_INAPP_WEBVIEW) {
-        const hintEl = document.getElementById('stepDlHint');
-        if (hintEl) hintEl.style.display = 'block';
-
-        // Subsequent taps on the big button step cleanly ② -> ③ -> ... -> ⑨ via real https:// <a> click (never repeats #1!)
-        if (state.batchAttempted) {
-          const idx = state.nextDlIdx || 0;
-          triggerRealHttpsAnchorDownload(idx);
-          state.nextDlIdx = (idx + 1) % 9;
-          refreshPrimarySaveBtnForNext();
-          showToast(`📥 正在下载第 ${CIRCLED[idx]} 张（grid-0${idx + 1}.jpg）`);
-          return;
-        }
-
-        // First tap: trigger #1 via real top-level <a> user gesture + #2..#9 in separate hidden iframes (so they never cancel #1!)
+        const idx = state.nextDlIdx || 0;
         state.batchAttempted = true;
-        triggerRealHttpsAnchorDownload(0);
-        state.nextDlIdx = 1;
+        triggerRealHttpsAnchorDownload(idx);
+        state.nextDlIdx = (idx + 1) % 9;
         refreshPrimarySaveBtnForNext();
-
-        if (state.exportSid) {
-          for (let i = 1; i < 9; i++) {
-            setTimeout(() => {
-              const ifr = document.createElement('iframe');
-              ifr.style.display = 'none';
-              ifr.src = getHttpsTileDlUrl(i);
-              document.body.appendChild(ifr);
-              setTimeout(() => { try { document.body.removeChild(ifr); } catch (e) {} }, 25000);
-            }, i * 550);
-          }
-        }
-        showToast('📥 已开始下载！若手机浏览器只弹了第①张确认框，继续点此大按钮即可顺次存完②～⑨！');
+        showToast(`📥 已下载第 ${CIRCLED[idx]} 张（${idx + 1}/9），继续点按钮存下一张！`);
         return;
       }
 
-      showToast('💡 聊天窗口内请直接长按下方每张图片存入相册，或点右上角「···」在浏览器打开下载');
+      showToast('👆 请直接点开或长按下方 ①～⑨ 每张图片存入手机相册');
     }
 
     function openModal(id) { document.getElementById(id).classList.add('open'); }
