@@ -372,6 +372,7 @@
       display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin: 11px 0 6px;
     }
     .exp-cell {
+      display: block; text-decoration: none;
       aspect-ratio: 1 / 1; border-radius: 8px; overflow: hidden;
       position: relative; border: 1px solid #333346; background: #0d0d12;
     }
@@ -507,7 +508,7 @@
 
       <!-- Well-Separated Save Zone so users never mis-click while swapping photos -->
       <div class="save-zone">
-        <button class="btn btn-save" onclick="handleExportNineGrid()">
+        <button class="btn btn-save" id="saveNineMainBtn" onclick="handleExportNineGrid()">
           ⬇️ 保存 ①～⑨ 全部无水印高清切图
         </button>
         <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:6px;">
@@ -647,13 +648,8 @@
         📲 一键批量保存 ①～⑨ 全部图片（9张）
       </button>
 
-      <div id="stepDlBox" style="display:none;margin-top:8px;padding:8px 10px;border-radius:10px;background:#101018;border:1px solid rgba(245,185,66,0.4);">
-        <div style="font-size:11.5px;color:#dcdce8;margin-bottom:6px;">
-          💡 若您的自带浏览器每次只弹 1 张下载确认框，点下方按钮顺次存完（或直接点下面任意单张图秒下）：
-        </div>
-        <button type="button" class="btn btn-sm" id="nextSingleDlBtn" style="width:100%;background:rgba(7,193,96,0.18);border-color:#07c160;color:#6bf2a8;font-size:13px;padding:8px;" onclick="downloadNextSingleTile()">
-          ⬇️ 顺次保存第 ② 张（2/9）
-        </button>
+      <div id="stepDlHint" style="display:none;margin-top:7px;font-size:11.5px;color:#ffd984;text-align:center;line-height:1.5;">
+        💡 若您的手机自带浏览器每次只弹 1 张下载框，<b>继续连点上方大按钮</b>（或直接点下面任意小图）即可按 ②～⑨ 顺序存完！
       </div>
 
       <div class="export-grid9" id="exportGrid9"></div>
@@ -680,6 +676,20 @@
       const reg = new RegExp('[?&]' + name + '=([^&#]*)');
       const m = reg.exec(location.search || '');
       return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : '';
+    }
+
+    function getHashParam(name) {
+      const h = String(location.hash || '').replace(/^#/, '');
+      if (!h) return '';
+      const reg = new RegExp('(?:^|[&?])' + name + '=([^&#]*)');
+      const m = reg.exec(h);
+      return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : '';
+    }
+
+    function setSyncSidInBrowserUrl(sid) {
+      if (!sid) return;
+      try { history.replaceState(null, '', `?s=${sid}#s=${sid}`); } catch (e) {}
+      try { location.hash = `s=${sid}`; } catch (e) {}
     }
 
     function markLocalFreeUsed() {
@@ -809,10 +819,12 @@
       exportUrlsCache: [],
       exportHttpsUrls: [],
       exportSid: '',
+      exportFingerprint: '',
       exportBlobsCache: [],
-      exportBlobObjUrls: [],
       downloadedTiles: Array(9).fill(false),
-      nextDlIdx: 1,
+      nextDlIdx: 0,
+      batchAttempted: false,
+      packingExport: false,
       busy: false,
       pollToken: 0,
       lastPollBeat: 0,
@@ -1060,17 +1072,18 @@
         state.currentWorkUnlocked = true;
         state.hasWork = true;
         state.exportSid = cleanSid;
+        state.exportFingerprint = 'synced_' + cleanSid;
         state.exportUrlsCache = data.tiles;
         state.exportHttpsUrls = data.tiles.map((_, idx) => `${API_BASE}/api/export-tile?s=${encodeURIComponent(cleanSid)}&i=${idx}`);
         state.exportBlobsCache = data.tiles.map(u => dataUrlToBlob(u));
-        rebuildExportBlobObjectUrls(state.exportBlobsCache);
+        resetExportDownloadStepper();
 
         document.getElementById('step2Card').style.display = 'block';
         document.getElementById('previewTagLabel').textContent = '✅ 已同步您的全部无水印成品';
         renderInteractiveNineGrid();
-        renderExportGridCells(IS_INAPP_WEBVIEW ? state.exportHttpsUrls : state.exportBlobObjUrls);
+        renderExportGridCells(IS_INAPP_WEBVIEW ? state.exportHttpsUrls : data.tiles);
         openModal('exportModal');
-        showToast('🎉 已同步全部 9 张成品！点按钮即可一键批量下载');
+        showToast('🎉 已同步全部 9 张成品！点按钮即可保存');
         return true;
       } catch (e) {
         return false;
@@ -1105,8 +1118,9 @@
 
       // Run IndexedDB workspace restore & backend quota check asynchronously so UI never stalls
       setTimeout(async () => {
-        const urlSid = getQueryParam('s');
+        const urlSid = getQueryParam('s') || getHashParam('s');
         if (urlSid) {
+          showToast('⏳ 正在同步您刚做好的 9 张无水印成品…');
           const synced = await restoreFromSharedExportSid(urlSid);
           if (synced) {
             refreshQuota(state.cardCode, true);
@@ -2627,6 +2641,17 @@
       openCardModal(Boolean(state.cardCode), true);
     }
 
+    function getCurrentExportFingerprint() {
+      const parts = [String(state.workTs || 0), String((state.baseMasterDataUrl || '').length)];
+      for (let i = 0; i < 9; i++) {
+        const u = state.userTilePhotos[i];
+        if (u && u.dataUrl) {
+          parts.push(`${i}:${u.dataUrl.length}:${Math.round((u.zoom || 1) * 100)}:${Math.round(u.panX || 0)}:${Math.round(u.panY || 0)}`);
+        }
+      }
+      return parts.join('|');
+    }
+
     function dataUrlToBlob(dataUrl) {
       const parts = String(dataUrl || '').split(',');
       const mimeMatch = (parts[0] || '').match(/:(.*?);/);
@@ -2638,31 +2663,28 @@
       return new Blob([arr], { type: mime });
     }
 
-    function rebuildExportBlobObjectUrls(blobs) {
-      if (Array.isArray(state.exportBlobObjUrls)) {
-        for (let i = 0; i < state.exportBlobObjUrls.length; i++) {
-          try { if (state.exportBlobObjUrls[i]) URL.revokeObjectURL(state.exportBlobObjUrls[i]); } catch (e) {}
-        }
+    function getHttpsTileDlUrl(idx) {
+      if (state.exportSid) {
+        return `${API_BASE}/api/export-tile?s=${encodeURIComponent(state.exportSid)}&i=${idx}&dl=1`;
       }
-      state.exportBlobObjUrls = (blobs || []).map(b => URL.createObjectURL(b));
-      state.downloadedTiles = Array(9).fill(false);
-      state.nextDlIdx = 0;
-      const stepBox = document.getElementById('stepDlBox');
-      if (stepBox) stepBox.style.display = 'none';
+      return (state.exportUrlsCache && state.exportUrlsCache[idx]) || '';
     }
 
-    function triggerSingleBlobDownload(idx) {
-      const objUrl = state.exportBlobObjUrls && state.exportBlobObjUrls[idx];
-      const fallbackUrl = state.exportUrlsCache && state.exportUrlsCache[idx];
-      const href = objUrl || fallbackUrl;
-      if (!href) return;
-      const a = document.createElement('a');
-      a.href = href;
-      a.download = `九宫格-0${idx + 1}.jpg`;
-      a.style.display = 'none';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => { try { document.body.removeChild(a); } catch (e) {} }, 120);
+    function resetExportDownloadStepper() {
+      state.downloadedTiles = Array(9).fill(false);
+      state.nextDlIdx = 0;
+      state.batchAttempted = false;
+      const hintEl = document.getElementById('stepDlHint');
+      if (hintEl) hintEl.style.display = 'none';
+      const pBtn = document.getElementById('primarySaveAllBtn');
+      if (pBtn) {
+        pBtn.textContent = IS_INAPP_WEBVIEW
+          ? '📲 全屏大图左右滑快速存相册（9张）'
+          : '📲 一键批量保存 ①～⑨ 全部图片（9张）';
+      }
+    }
+
+    function markTileDownloadedUI(idx) {
       state.downloadedTiles[idx] = true;
       const badge = document.getElementById('expBadge_' + idx);
       if (badge) {
@@ -2671,9 +2693,10 @@
       }
     }
 
-    function updateNextSingleDlButtonUI() {
-      const btn = document.getElementById('nextSingleDlBtn');
-      if (!btn) return;
+    function refreshPrimarySaveBtnForNext() {
+      if (IS_INAPP_WEBVIEW) return;
+      const pBtn = document.getElementById('primarySaveAllBtn');
+      if (!pBtn) return;
       let next = -1;
       for (let i = 0; i < 9; i++) {
         const cand = (state.nextDlIdx + i) % 9;
@@ -2681,28 +2704,49 @@
       }
       if (next === -1) {
         state.nextDlIdx = 0;
-        btn.textContent = '🎉 ①～⑨ 全部 9 张已点完！（点下面任意图可重下）';
+        pBtn.textContent = '🎉 ①～⑨ 全部 9 张已下完！（点下面任意图可重下）';
       } else {
         state.nextDlIdx = next;
-        btn.textContent = `⬇️ 顺次保存第 ${CIRCLED[next]} 张（${next + 1}/9）`;
+        pBtn.textContent = `⬇️ 继续保存第 ${CIRCLED[next]} 张（${next + 1}/9）· 已自动下完可忽略`;
       }
     }
 
-    function downloadNextSingleTile() {
-      const idx = state.nextDlIdx || 0;
-      triggerSingleBlobDownload(idx);
+    function triggerRealHttpsAnchorDownload(idx) {
+      const href = getHttpsTileDlUrl(idx);
+      if (!href) return;
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = `grid-0${idx + 1}.jpg`;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { try { document.body.removeChild(a); } catch (e) {} }, 300);
+      markTileDownloadedUI(idx);
+    }
+
+    function onTapNativeDlTile(idx) {
+      markTileDownloadedUI(idx);
+      state.batchAttempted = true;
       state.nextDlIdx = (idx + 1) % 9;
-      updateNextSingleDlButtonUI();
-      showToast(`📥 已触发下载第 ${CIRCLED[idx]} 张（九宫格-0${idx + 1}.jpg）`);
+      refreshPrimarySaveBtnForNext();
+      showToast(`📥 正在下载第 ${CIRCLED[idx]} 张（grid-0${idx + 1}.jpg）`);
     }
 
     function renderExportGridCells(displayUrls) {
       const box = document.getElementById('exportGrid9');
-      const clickTip = IS_INAPP_WEBVIEW ? '' : '<span style="position:absolute;bottom:3px;right:4px;z-index:2;background:rgba(0,0,0,0.68);color:#ddd;font-size:9.5px;padding:1px 5px;border-radius:4px;pointer-events:none;">点此下载</span>';
+      if (!IS_INAPP_WEBVIEW && state.exportSid) {
+        box.innerHTML = displayUrls.map((u, idx) => `
+          <a class="exp-cell" href="${getHttpsTileDlUrl(idx)}" onclick="onTapNativeDlTile(${idx})">
+            <span class="exp-num" id="expBadge_${idx}">${state.downloadedTiles[idx] ? '✅ ' : ''}第 ${CIRCLED[idx]} 张</span>
+            <span style="position:absolute;bottom:3px;right:4px;z-index:2;background:rgba(0,0,0,0.72);color:#ffe09e;font-size:9.5px;font-weight:700;padding:1px 5px;border-radius:4px;pointer-events:none;">点此下载</span>
+            <img src="${u}" alt="第${idx + 1}张" />
+          </a>
+        `).join('');
+        return;
+      }
       box.innerHTML = displayUrls.map((u, idx) => `
         <div class="exp-cell" onclick="previewExportTile(${idx})">
           <span class="exp-num" id="expBadge_${idx}">第 ${CIRCLED[idx]} 张</span>
-          ${clickTip}
           <img src="${u}" alt="第${idx + 1}张" />
         </div>
       `).join('');
@@ -2719,64 +2763,93 @@
         return;
       }
       if (!IS_INAPP_WEBVIEW) {
-        triggerSingleBlobDownload(idx);
+        triggerRealHttpsAnchorDownload(idx);
+        state.batchAttempted = true;
         state.nextDlIdx = (idx + 1) % 9;
-        updateNextSingleDlButtonUI();
-        showToast(`📥 已下载第 ${CIRCLED[idx]} 张（九宫格-0${idx + 1}.jpg）`);
+        refreshPrimarySaveBtnForNext();
+        showToast(`📥 正在下载第 ${CIRCLED[idx]} 张（grid-0${idx + 1}.jpg）`);
       }
     }
 
     function copyExportBrowserLink() {
       if (!state.exportSid) {
-        showToast('⏳ 正在打包同步您换好的 9 张照片，请等 1 秒再点…');
+        showToast('⏳ 正在打包同步您换好的 9 张照片，请稍候…');
         return;
       }
-      const shareUrl = `${location.origin}${location.pathname}?s=${state.exportSid}`;
-      try { history.replaceState(null, '', `?s=${state.exportSid}`); } catch (e) {}
-      copyText(shareUrl, '✅ 已复制专属同步链接！点右上角「···」在浏览器打开，或去手机浏览器粘贴打开即可一键批量下载 9 张！');
+      setSyncSidInBrowserUrl(state.exportSid);
+      const shareUrl = `${location.origin}${location.pathname}?s=${state.exportSid}#s=${state.exportSid}`;
+      copyText(shareUrl, '✅ 已复制专属同步链接！点右上角「···」在浏览器打开，或去手机浏览器粘贴打开即可下载 9 张！');
     }
 
     async function doOpenCleanExportModal() {
-      const urls = [];
-      const blobs = [];
-      for (let i = 0; i < 9; i++) {
-        const cv = renderTileCanvas(i, false);
-        const expCv = document.createElement('canvas');
-        expCv.width = 840; expCv.height = 840;
-        const ectx = expCv.getContext('2d');
-        ectx.imageSmoothingQuality = 'high';
-        ectx.drawImage(cv, 0, 0, 840, 840);
-        const u = expCv.toDataURL('image/jpeg', 0.92);
-        urls.push(u);
-        blobs.push(dataUrlToBlob(u));
+      if (state.packingExport) return;
+      const curFp = getCurrentExportFingerprint();
+      if (state.exportSid && state.exportFingerprint === curFp && state.exportUrlsCache.length === 9) {
+        setSyncSidInBrowserUrl(state.exportSid);
+        resetExportDownloadStepper();
+        renderExportGridCells(IS_INAPP_WEBVIEW ? state.exportHttpsUrls : state.exportUrlsCache);
+        openModal('exportModal');
+        return;
       }
-      state.exportUrlsCache = urls;
-      state.exportBlobsCache = blobs;
-      rebuildExportBlobObjectUrls(blobs);
-      state.exportHttpsUrls = [];
-      state.exportSid = '';
 
-      renderExportGridCells(IS_INAPP_WEBVIEW ? urls : state.exportBlobObjUrls);
-      openModal('exportModal');
+      state.packingExport = true;
+      const saveBtn = document.getElementById('saveNineMainBtn');
+      const oldBtnHtml = saveBtn ? saveBtn.innerHTML : '';
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = '⏳ 正在打包同步 9 张无水印大图 (约1秒)…';
+      }
 
       try {
-        const copyBtn = document.getElementById('copyBrowserLinkBtn');
-        if (copyBtn) copyBtn.textContent = '⏳ 正在自动同步您换好的照片到下载链接…';
-        const { res, data } = await fetchJsonWithTimeout(`${API_BASE}/api/export-stash`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-          body: JSON.stringify({ tiles: urls })
-        }, 20000);
-        if (res.ok && data && data.ok && data.sid) {
-          state.exportSid = data.sid;
-          state.exportHttpsUrls = urls.map((_, idx) => `${API_BASE}/api/export-tile?s=${encodeURIComponent(data.sid)}&i=${idx}`);
-          try { history.replaceState(null, '', `?s=${data.sid}`); } catch (e) {}
-          if (IS_INAPP_WEBVIEW) {
-            renderExportGridCells(state.exportHttpsUrls);
-          }
-          if (copyBtn) copyBtn.textContent = '📋 复制专属同步链接（或直接点右上角 ··· 在浏览器打开）';
+        const urls = [];
+        const blobs = [];
+        for (let i = 0; i < 9; i++) {
+          const cv = renderTileCanvas(i, false);
+          const expCv = document.createElement('canvas');
+          expCv.width = 840; expCv.height = 840;
+          const ectx = expCv.getContext('2d');
+          ectx.imageSmoothingQuality = 'high';
+          ectx.drawImage(cv, 0, 0, 840, 840);
+          // 0.86 quality keeps crisp sharpness while cutting upload size to ~450KB (<1s sync!)
+          const u = expCv.toDataURL('image/jpeg', 0.86);
+          urls.push(u);
+          blobs.push(dataUrlToBlob(u));
         }
-      } catch (e) {}
+        state.exportUrlsCache = urls;
+        state.exportBlobsCache = blobs;
+        state.exportHttpsUrls = [];
+        state.exportSid = '';
+
+        // Complete cloud sync & lock ?s=SID#s=SID into URL BEFORE opening modal so WeChat "··· -> Open in Browser" works 100% on 1st try!
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const { res, data } = await fetchJsonWithTimeout(`${API_BASE}/api/export-stash`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+              body: JSON.stringify({ tiles: urls })
+            }, 15000);
+            if (res.ok && data && data.ok && data.sid) {
+              state.exportSid = data.sid;
+              state.exportFingerprint = curFp;
+              state.exportHttpsUrls = urls.map((_, idx) => `${API_BASE}/api/export-tile?s=${encodeURIComponent(data.sid)}&i=${idx}`);
+              setSyncSidInBrowserUrl(data.sid);
+              const copyBtn = document.getElementById('copyBrowserLinkBtn');
+              if (copyBtn) copyBtn.textContent = '📋 复制专属同步下载链接（或直接点右上角 ··· 在浏览器打开）';
+              break;
+            }
+          } catch (e) {}
+        }
+
+        resetExportDownloadStepper();
+        renderExportGridCells((IS_INAPP_WEBVIEW && state.exportHttpsUrls.length === 9) ? state.exportHttpsUrls : urls);
+        openModal('exportModal');
+      } finally {
+        state.packingExport = false;
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.innerHTML = oldBtnHtml || '⬇️ 保存 ①～⑨ 全部无水印高清切图';
+        }
+      }
     }
 
     async function saveAllNineSmart() {
@@ -2809,27 +2882,39 @@
         if (err && err.name === 'AbortError') return;
       }
 
-      // 3. Same-origin local Blob ObjectURL downloads (0ms local memory, never cancelled by cross-origin navigation!)
+      // 3. Android / PC System Browser: 100% Real HTTPS URLs (Android DownloadManager requires https://, rejects blob:!)
       if (!IS_INAPP_WEBVIEW) {
-        if (!state.exportBlobObjUrls || state.exportBlobObjUrls.length !== 9) {
-          rebuildExportBlobObjectUrls(state.exportBlobsCache);
-        }
-        // Reveal sequential helper bar in case strict Android OEM browser pops up 1-file confirmation sheet
-        const stepBox = document.getElementById('stepDlBox');
-        if (stepBox) stepBox.style.display = 'block';
-        state.downloadedTiles[0] = true;
-        state.nextDlIdx = 1;
-        updateNextSingleDlButtonUI();
+        const hintEl = document.getElementById('stepDlHint');
+        if (hintEl) hintEl.style.display = 'block';
 
-        for (let i = 0; i < 9; i++) {
-          triggerSingleBlobDownload(i);
-          await sleep(420);
+        // Subsequent taps on the big button step cleanly ② -> ③ -> ... -> ⑨ via real https:// <a> click (never repeats #1!)
+        if (state.batchAttempted) {
+          const idx = state.nextDlIdx || 0;
+          triggerRealHttpsAnchorDownload(idx);
+          state.nextDlIdx = (idx + 1) % 9;
+          refreshPrimarySaveBtnForNext();
+          showToast(`📥 正在下载第 ${CIRCLED[idx]} 张（grid-0${idx + 1}.jpg）`);
+          return;
         }
-        // Reset badges 2..9 to let sequential button step from ② if user's OEM browser only accepted #1!
-        state.downloadedTiles = [true, false, false, false, false, false, false, false, false];
+
+        // First tap: trigger #1 via real top-level <a> user gesture + #2..#9 in separate hidden iframes (so they never cancel #1!)
+        state.batchAttempted = true;
+        triggerRealHttpsAnchorDownload(0);
         state.nextDlIdx = 1;
-        updateNextSingleDlButtonUI();
-        showToast('✅ 已发起 9 张批量下载！若浏览器每次只弹 1 张确认框，连点下方绿框按钮即可顺次存完 ②～⑨！');
+        refreshPrimarySaveBtnForNext();
+
+        if (state.exportSid) {
+          for (let i = 1; i < 9; i++) {
+            setTimeout(() => {
+              const ifr = document.createElement('iframe');
+              ifr.style.display = 'none';
+              ifr.src = getHttpsTileDlUrl(i);
+              document.body.appendChild(ifr);
+              setTimeout(() => { try { document.body.removeChild(ifr); } catch (e) {} }, 25000);
+            }, i * 550);
+          }
+        }
+        showToast('📥 已开始下载！若手机浏览器只弹了第①张确认框，继续点此大按钮即可顺次存完②～⑨！');
         return;
       }
 
