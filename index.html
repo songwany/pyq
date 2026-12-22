@@ -1,0 +1,2746 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>九宫格去水印复刻工坊</title>
+  <link rel="dns-prefetch" href="//api-pyq.songwany.com" />
+  <link rel="preconnect" href="https://api-pyq.songwany.com" crossorigin />
+  <style>
+    :root {
+      --bg: #0b0b10;
+      --card: #15151e;
+      --card-2: #1f1f2c;
+      --border: #2d2d3d;
+      --text: #f5f5f8;
+      --muted: #9696a8;
+      --gold: #f5b942;
+      --ok: #07c160;
+      --err: #ff5d6c;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(11, 11, 16, 0.98);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 480px; margin: 0 auto; padding: 11px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; }
+    .brand-logo {
+      width: 32px; height: 32px; border-radius: 9px;
+      background: linear-gradient(135deg, #ff4b4b, #f5b942);
+      color: #fff; font-weight: 900; font-size: 12.5px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .brand-name { font-size: 15px; font-weight: 800; }
+
+    .credit-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 6px 12px; border-radius: 999px;
+      border: 1px solid rgba(245, 185, 66, 0.45);
+      background: rgba(245, 185, 66, 0.12);
+      color: var(--gold); font-size: 12px; font-weight: 700; cursor: pointer;
+      white-space: nowrap;
+    }
+    .credit-pill.unlocked {
+      border-color: rgba(7, 193, 96, 0.55);
+      background: rgba(7, 193, 96, 0.14);
+      color: #3ce089;
+    }
+
+    .main-wrap {
+      max-width: 480px; margin: 0 auto; padding: 12px 14px 38px;
+      display: flex; flex-direction: column; gap: 13px;
+    }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px;
+    }
+
+    .sec-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 9px;
+    }
+    .sec-title { font-size: 14.5px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+    .step-num {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 2px 7px; border-radius: 6px;
+      background: rgba(245, 185, 66, 0.18); color: var(--gold);
+      font-size: 11px; font-weight: 800; flex-shrink: 0;
+    }
+
+    .guide-banner {
+      background: rgba(245, 185, 66, 0.08);
+      border: 1px solid rgba(245, 185, 66, 0.24);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      color: #dcdce6;
+      margin-bottom: 11px;
+      line-height: 1.55;
+    }
+
+    /* Step 1: Upload Box */
+    .upload-box {
+      border: 1.5px dashed rgba(245, 185, 66, 0.55);
+      background: linear-gradient(180deg, rgba(245, 185, 66, 0.09), rgba(255, 82, 82, 0.03));
+      border-radius: 13px; padding: 18px 12px; text-align: center;
+      cursor: pointer; margin-bottom: 11px; transition: all 0.16s;
+    }
+    .upload-box:active { transform: scale(0.99); }
+    .thumb-row {
+      display: flex; align-items: center; gap: 11px; text-align: left;
+    }
+    .thumb-img {
+      width: 60px; height: 60px; border-radius: 8px; object-fit: cover;
+      border: 1.5px solid var(--gold); flex-shrink: 0;
+    }
+
+    /* Inline Progress Card during 50-60s AI Replication */
+    .inline-loading {
+      display: none;
+      margin-top: 11px;
+      padding: 16px 12px;
+      border-radius: 13px;
+      background: #101017;
+      border: 1px solid rgba(245, 185, 66, 0.4);
+      text-align: center;
+      flex-direction: column;
+      align-items: center;
+    }
+    .inline-loading.active { display: flex; }
+    .spinner {
+      width: 36px; height: 36px; border: 3px solid rgba(245, 185, 66, 0.2);
+      border-top-color: var(--gold); border-radius: 50%;
+      animation: spin 0.9s linear infinite; margin-bottom: 10px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .progress-bar {
+      width: 100%; max-width: 240px; height: 6px; background: #262636;
+      border-radius: 99px; overflow: hidden; margin-top: 10px;
+    }
+    .progress-fill {
+      height: 100%; width: 12%; background: linear-gradient(90deg, #ff5252, var(--gold));
+      transition: width 0.6s ease;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 10px 14px; border-radius: 11px; border: 1px solid var(--border);
+      background: var(--card-2); color: var(--text); font-size: 13px; font-weight: 700;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary {
+      width: 100%; border: none;
+      background: linear-gradient(135deg, #ff5252, #f5b942);
+      color: #111; font-size: 15px; font-weight: 800; padding: 13px 16px;
+    }
+    .btn-save {
+      width: 100%; border: none;
+      background: linear-gradient(135deg, #07c160, #16d475);
+      color: #fff; font-size: 15px; font-weight: 800; padding: 13.5px 16px;
+    }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 9px; }
+
+    /* Step 2: Revealed ONLY After Generation / Auto-Recovery */
+    .photo-toolbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 9px; flex-wrap: wrap;
+    }
+    .tap-hint {
+      font-size: 12px; color: #dcdce8; font-weight: 600;
+    }
+    .batch-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 5px 10px; border-radius: 999px;
+      border: 1px solid rgba(245, 185, 66, 0.5);
+      background: rgba(245, 185, 66, 0.14);
+      color: #ffe09e; font-size: 11.5px; font-weight: 700; cursor: pointer;
+    }
+
+    .grid-stage {
+      position: relative; border-radius: 12px; overflow: hidden;
+      background: #0d0d12; padding: 6px; border: 1px solid #262634;
+    }
+    .grid9 {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4.5px; width: 100%;
+    }
+    .cell {
+      aspect-ratio: 1 / 1; background: #08080b; position: relative;
+      overflow: hidden; cursor: pointer; border: 2px solid transparent;
+    }
+    .cell.has-photo {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: grab;
+    }
+    .cell.has-photo:active { cursor: grabbing; }
+    .cell.has-photo.selected {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 1px var(--gold);
+    }
+    .cell canvas { width: 100%; height: auto; display: block; }
+    .cell-badge {
+      position: absolute; top: 4px; left: 4px;
+      background: rgba(0, 0, 0, 0.58); color: #f5d380;
+      font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px;
+      pointer-events: none;
+    }
+    .cell-undo-btn {
+      position: absolute; top: 4px; right: 4px; z-index: 3;
+      background: rgba(15, 15, 20, 0.82); color: #ff9a9a;
+      border: 1px solid rgba(255, 120, 120, 0.45);
+      font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px;
+      cursor: pointer;
+    }
+    .cell-reselect-btn {
+      position: absolute; bottom: 4px; right: 4px; z-index: 3;
+      background: rgba(245, 185, 66, 0.92); color: #111;
+      border: none; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 5px;
+      cursor: pointer;
+    }
+    .cell-photo-hint {
+      position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%); z-index: 2;
+      background: rgba(245, 185, 66, 0.92); color: #111;
+      font-size: 9.5px; font-weight: 800; padding: 2px 7px; border-radius: 99px;
+      white-space: nowrap; pointer-events: none; box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+    }
+
+    /* Compact Photo Pan/Zoom Bar (Shown ONLY when a swapped photo tile is selected) */
+    .adjust-box {
+      display: none; margin-top: 10px; background: #101017;
+      border: 1px solid #2a2a3c; border-radius: 11px; padding: 9px 10px;
+    }
+    .tile-sliders {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px;
+    }
+    .tile-sliders label { font-size: 10.5px; color: var(--muted); display: block; margin-bottom: 3px; }
+    input[type="range"] {
+      -webkit-appearance: none; width: 100%; height: 4px; border-radius: 99px; background: #2d2d3d;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 15px; height: 15px; border-radius: 50%; background: var(--gold); cursor: pointer;
+    }
+
+    .save-zone {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px dashed #2b2b3d;
+    }
+
+    /* Step 3 (Bottom Bonus): 70 Mini-Date Fancy Captions */
+    .cap-cat-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .cap-cat-btn {
+      font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+      border: 1px solid #353548; background: #101017; color: var(--muted); cursor: pointer;
+    }
+    .cap-cat-btn.active {
+      border-color: var(--gold); background: rgba(245, 185, 66, 0.16); color: #ffe09e;
+    }
+    .caption-box {
+      background: #101017; border: 1px solid #282838; border-radius: 11px;
+      padding: 10px 11px; font-size: 13.5px; line-height: 1.65;
+      white-space: pre-line; color: #ededf2; margin-bottom: 9px;
+    }
+    .caption-actions {
+      display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+    }
+    .date-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: #101017; border: 1px solid #343448; border-radius: 9px;
+      padding: 5px 9px; font-size: 11.5px; color: #ccc; margin-left: auto;
+    }
+    .date-pill input[type="date"] {
+      background: transparent; border: none; color: #ffd984;
+      font-size: 11.5px; font-weight: 700; outline: none; cursor: pointer;
+    }
+
+    /* Modals */
+    .modal-bg {
+      position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0,0,0,0.86);
+      z-index: 100; display: none;
+      align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 450px; max-height: 92vh; overflow-y: auto;
+      background: #16161f; border: 1px solid #323246; border-radius: 18px;
+      padding: 18px; position: relative;
+      -webkit-overflow-scrolling: touch;
+    }
+    .modal-x {
+      position: absolute; top: 12px; right: 12px; width: 30px; height: 30px;
+      border-radius: 50%; border: 1px solid var(--border);
+      background: var(--card-2); color: var(--muted); font-size: 16px; cursor: pointer;
+    }
+    .modal h3 { font-size: 16.5px; margin-bottom: 5px; padding-right: 28px; }
+    .modal .sub { font-size: 12px; color: var(--muted); margin-bottom: 11px; }
+
+    .crop-stage {
+      width: 100%; aspect-ratio: 1 / 1; background: #09090d;
+      border: 2px solid var(--gold); border-radius: 12px;
+      overflow: hidden; touch-action: none; cursor: grab; margin-bottom: 10px;
+    }
+    .crop-stage canvas { width: 100%; height: auto; display: block; }
+
+    .buy-box {
+      background: linear-gradient(135deg, rgba(7, 193, 96, 0.16), rgba(245, 185, 66, 0.14));
+      border: 1.5px solid rgba(7, 193, 96, 0.55);
+      border-radius: 13px; padding: 12px; text-align: center; margin-bottom: 10px;
+    }
+    .buy-head {
+      font-size: 12px; font-weight: 800; color: #8af5bc; margin-bottom: 8px;
+    }
+    .buy-tier-grid {
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .buy-btn-link {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      width: 100%; padding: 11px 13px; border-radius: 10px;
+      background: linear-gradient(135deg, #07c160, #19d779);
+      color: #fff; font-size: 13.5px; font-weight: 800; text-decoration: none;
+      box-shadow: 0 4px 14px rgba(7, 193, 96, 0.25);
+    }
+    .buy-btn-link.buy-tier-hot {
+      background: linear-gradient(135deg, #f5b942, #e87a1e);
+      color: #15120c;
+      box-shadow: 0 4px 14px rgba(245, 185, 66, 0.28);
+    }
+    .buy-price-tag {
+      background: rgba(0, 0, 0, 0.22);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 900;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .buy-btn-link.buy-tier-hot .buy-price-tag {
+      background: #1b1408;
+      color: #ffd984;
+    }
+    .buy-sub {
+      font-size: 11px; color: #cfcfd9; margin-top: 7px; line-height: 1.45;
+    }
+    .cs-box {
+      background: rgba(245, 185, 66, 0.08);
+      border: 1px solid rgba(245, 185, 66, 0.35);
+      border-radius: 11px; padding: 9px 11px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 13px;
+    }
+    .cs-title { font-size: 12.5px; font-weight: 700; color: #ffd479; }
+    .cs-btn {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 5px 11px; border-radius: 999px;
+      border: 1px solid rgba(245, 185, 66, 0.55);
+      background: #0e0e14; color: var(--gold);
+      font-size: 11.5px; font-weight: 700; cursor: pointer; flex-shrink: 0;
+    }
+    .code-box { display: flex; gap: 8px; margin-bottom: 8px; }
+    .code-box input {
+      flex: 1; background: #0c0c11; border: 1px solid #353548;
+      color: var(--text); padding: 10px 12px; border-radius: 10px;
+      font-size: 14px; text-transform: uppercase; letter-spacing: 1px; outline: none;
+    }
+    .hint { font-size: 12px; min-height: 18px; margin-bottom: 8px; }
+    .hint.ok { color: #3ce089; }
+    .hint.err { color: var(--err); }
+
+    .webview-tip {
+      display: none; background: rgba(245, 185, 66, 0.12); border: 1px solid rgba(245, 185, 66, 0.4);
+      color: #ffe09e; font-size: 11.5px; padding: 8px 10px; border-radius: 10px; margin-bottom: 10px;
+    }
+    .export-grid9 {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin: 11px 0 6px;
+    }
+    .exp-cell {
+      aspect-ratio: 1 / 1; border-radius: 8px; overflow: hidden;
+      position: relative; border: 1px solid #333346; background: #0d0d12;
+    }
+    .exp-cell img {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+      -webkit-touch-callout: default; user-select: auto;
+    }
+    @supports not (aspect-ratio: 1 / 1) {
+      .exp-cell { height: 0; padding-bottom: 100%; }
+      .exp-cell img { position: absolute; top: 0; left: 0; }
+    }
+    .exp-num {
+      position: absolute; top: 4px; left: 4px; z-index: 2;
+      background: rgba(0,0,0,0.75); color: var(--gold);
+      font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 99px;
+      pointer-events: none;
+    }
+
+    .dev-bar {
+      display: none; border-color: rgba(56, 211, 159, 0.45); background: rgba(56, 211, 159, 0.07);
+    }
+
+    .toast {
+      position: fixed; bottom: 24px; left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: rgba(22, 22, 30, 0.96); border: 1px solid #3b3b50; color: #fff;
+      padding: 10px 18px; border-radius: 999px; font-size: 13px;
+      opacity: 0; pointer-events: none; transition: all 0.22s; z-index: 220;
+      max-width: 90vw; text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo">9格</div>
+        <div class="brand-name">九宫格去水印复刻工坊</div>
+      </div>
+      <button id="creditPill" class="credit-pill" onclick="openCardModal(false)">
+        <span>🎁 免费预览 1 次</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+    <!-- Local Dev Bar (Auto-hidden online) -->
+    <div class="card dev-bar" id="devBar">
+      <div style="font-size:12px;font-weight:800;color:#3ce089;margin-bottom:7px;">🧪 本地测试栏（线上自动隐藏）</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-sm" style="flex:1;" onclick="resetLocalFree()">🔄 清空存档 &amp; 重置1次预览</button>
+        <button class="btn btn-sm" style="flex:1;" onclick="clearBoundCard()">🧹 清除已绑卡密</button>
+      </div>
+    </div>
+
+    <!-- STEP 1: Clean Upload & Generate Card (No distracting fake demo grid below!) -->
+    <section class="card" id="step1Card" style="border-color:rgba(245,185,66,0.45);">
+      <div class="sec-head">
+        <div class="sec-title"><span class="step-num">第1步</span>上传九宫格截图 · 去水印变超清</div>
+      </div>
+
+      <div class="guide-banner">
+        💡 <b>使用超简单</b>：去搜你喜欢的任意九宫格配图（带水印也没关系）➔ 截图上传到这里 ➔ 自动无痕去水印变成 2K 超清九宫格！
+      </div>
+
+      <div class="upload-box" onclick="document.getElementById('refScreenshotInput').click()">
+        <input type="file" id="refScreenshotInput" accept="image/*" style="display:none" onchange="openScreenshotCropper(event)" />
+        <div id="cloneEmptyPrompt">
+          <div style="font-size:30px;margin-bottom:4px;">📲</div>
+          <div style="font-size:14.5px;font-weight:800;color:var(--gold);">点击上传你想复刻的九宫格截图</div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:3px;">自动消除原图水印 · 画质升级 2K 超清并切好 9 格</div>
+        </div>
+        <div id="cloneLoadedPrompt" class="thumb-row" style="display:none;">
+          <img id="croppedThumbImg" class="thumb-img" alt="已框选九宫格" />
+          <div style="flex:1;">
+            <div style="font-size:13.5px;font-weight:800;color:#3ce089;">✅ 已选好九宫格图片</div>
+            <div style="font-size:11.5px;color:var(--muted);">点此可更换其他截图，或直接点下方按钮开始生成</div>
+          </div>
+        </div>
+      </div>
+
+      <button id="cloneSubmitBtn" class="btn btn-primary" onclick="requestStartAiClone()">
+        🎁 免费去水印复刻预览（约 50～60 秒）
+      </button>
+
+      <!-- Inline Progress Box (50-60s accurate expectation + exit auto-recovery assurance!) -->
+      <div class="inline-loading" id="cloneLoadingBox">
+        <div class="spinner"></div>
+        <div style="font-size:14.5px;font-weight:800;margin-bottom:4px;" id="cloneLoadingTitle">正在 2K 超清无痕去水印精修…</div>
+        <div style="font-size:11.5px;color:var(--muted);line-height:1.55;" id="cloneLoadingSub">
+          2K 超清重绘预计需 <b>约 50～60 秒</b>，请稍候<br/>
+          <span style="color:#ffd984;">💡 中途返回或切后台也没关系，重新打开会自动接上并找回成图</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="cloneProgress"></div></div>
+      </div>
+    </section>
+
+    <!-- STEP 2: Hidden until a real 9-grid is generated or automatically recovered! -->
+    <section class="card" id="step2Card" style="display:none;border-color:rgba(7,193,96,0.4);">
+      <div class="sec-head">
+        <div class="sec-title"><span class="step-num">第2步</span>点格子换自己照片 · 保存切图</div>
+        <span style="font-size:11px;color:#3ce089;font-weight:700;" id="previewTagLabel">✅ 已自动存档</span>
+      </div>
+
+      <div class="photo-toolbar">
+        <span class="tap-hint">👆 直接点击任意格子，秒开相册换照片</span>
+        <label class="batch-pill" id="batchFillPill" style="display:none;">
+          <span id="batchFillText">⚡ 批量换照片</span>
+          <input type="file" accept="image/*" multiple style="display:none" onchange="handleBatchFillDetected(event)" />
+        </label>
+      </div>
+
+      <!-- Hidden Single-Tile File Input triggered directly when tapping any tile! -->
+      <input type="file" id="singleTileFileInput" accept="image/*" style="display:none" onchange="handleSwapTilePhoto(event)" />
+
+      <div class="grid-stage">
+        <div class="grid9" id="grid9"></div>
+      </div>
+
+      <!-- Compact Finger Gesture & One-Thumb Zoom Bar (Shown when a tile with user photo is active) -->
+      <div class="adjust-box" id="photoAdjustBox">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--gold);font-weight:700;">
+          <span id="adjustTileLabel">👆 单指按住照片直接拖动 · 双指捏合缩放</span>
+          <button type="button" onclick="resetSelectedPhotoTransform()" style="background:#1c1c28;border:1px solid #353548;color:#ccc;font-size:10.5px;padding:2px 8px;border-radius:6px;cursor:pointer;flex-shrink:0;">重置位置</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:7px;">
+          <span style="font-size:11px;color:var(--muted);white-space:nowrap;">单手缩放</span>
+          <input type="range" id="photoZoom" min="100" max="300" value="100" oninput="updateSelectedPhotoZoomFromSlider()" />
+          <span id="photoZoomVal" style="font-size:11px;color:#ffd984;font-weight:700;min-width:36px;text-align:right;">100%</span>
+        </div>
+      </div>
+
+      <!-- Well-Separated Save Zone so users never mis-click while swapping photos -->
+      <div class="save-zone">
+        <button class="btn btn-save" onclick="handleExportNineGrid()">
+          ⬇️ 保存 ①～⑨ 全部无水印高清切图
+        </button>
+        <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:6px;">
+          💡 本作品已自动保存在本机，退出页面去获取卡密再回来也不会丢失
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3 (Bottom Bonus): 70 Mini-Date Fancy Captions -->
+    <section class="card">
+      <div class="sec-head">
+        <div class="sec-title"><span class="step-num">附赠</span>配套迷你日期花体文案（免费复制）</div>
+      </div>
+
+      <div class="cap-cat-tabs" id="capCatTabs">
+        <button class="cap-cat-btn active" data-cat="newyear" onclick="selectCaptionCategory('newyear')">🎆 跨年元旦</button>
+        <button class="cap-cat-btn" data-cat="spring" onclick="selectCaptionCategory('spring')">🧧 除夕春节</button>
+        <button class="cap-cat-btn" data-cat="birthday" onclick="selectCaptionCategory('birthday')">🎂 生日快乐</button>
+        <button class="cap-cat-btn" data-cat="love" onclick="selectCaptionCategory('love')">💕 恋爱纪念</button>
+        <button class="cap-cat-btn" data-cat="kids" onclick="selectCaptionCategory('kids')">👶🏻 晒娃家人</button>
+        <button class="cap-cat-btn" data-cat="daily" onclick="selectCaptionCategory('daily')">✨ 日常百搭</button>
+      </div>
+
+      <div class="caption-box" id="postCaptionText"></div>
+
+      <div class="caption-actions">
+        <button class="btn btn-sm" id="nextCapBtn" onclick="nextCaptionStyle()">🎲 换一句 (1/15)</button>
+        <button class="btn btn-sm" style="border-color:rgba(245,185,66,0.45);color:var(--gold);" onclick="copyCaption()">📋 复制配文</button>
+        <label class="date-pill">
+          <span>配文日期:</span>
+          <input type="date" id="dateInput" value="2027-01-01" onchange="onCaptionDateChange()" />
+        </label>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. Square 9-Grid Screenshot Cropper Modal -->
+  <div class="modal-bg" id="cropModal">
+    <div class="modal">
+      <button class="modal-x" onclick="closeModal('cropModal')">×</button>
+      <h3>✂️ 框选截图中的「九宫格区域」</h3>
+      <p class="sub">拖动图片或调节下方滑块，让金色方框刚好框住 3×3 九宫格即可：</p>
+      <div class="crop-stage" id="cropStage">
+        <canvas id="cropCanvas" width="720" height="720"></canvas>
+      </div>
+      <div style="margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:4px;">
+          <span>缩放大小</span><span id="cropZoomLabel">100%</span>
+        </div>
+        <input type="range" id="cropZoomRange" min="100" max="320" value="118" oninput="drawCropper()" />
+      </div>
+      <button class="btn btn-primary" onclick="confirmCropSelection()">✅ 框选好了，确定</button>
+    </div>
+  </div>
+
+  <!-- 1b. Second-Step Anti-Misclick Confirmation Modal before AI Generation -->
+  <div class="modal-bg" id="confirmCloneModal">
+    <div class="modal" style="max-width:400px;text-align:center;">
+      <button class="modal-x" onclick="closeModal('confirmCloneModal')">×</button>
+      <h3 style="padding-right:0;">✨ 确认开始 2K 去水印复刻？</h3>
+      <p class="sub" id="confirmCloneDesc" style="margin-top:6px;font-size:13px;color:#dcdce8;line-height:1.6;">
+        即将为您进行 2K 超清无痕去水印复刻（预计约 50～60 秒）
+      </p>
+      <div style="margin:10px auto 12px;width:108px;height:108px;border-radius:10px;overflow:hidden;border:1.5px solid var(--gold);background:#09090d;">
+        <img id="confirmThumbImg" src="" alt="预览" style="width:100%;height:100%;object-fit:cover;display:block;" />
+      </div>
+      <div id="confirmReplaceWarn" style="display:none;font-size:11.5px;color:#ffb37b;background:rgba(255,140,66,0.12);border:1px solid rgba(255,140,66,0.35);border-radius:8px;padding:6px 9px;margin-bottom:12px;">
+        ⚠️ 注意：生成新图后将替换下方当前的九宫格作品
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button type="button" class="btn" style="flex:1;padding:11px;" onclick="closeModal('confirmCloneModal')">取消</button>
+        <button type="button" class="btn btn-primary" style="flex:1.3;padding:11px;font-size:14px;" onclick="confirmAndRunAiClone()">✅ 确认开始</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Card Key, Self-Service Xianyu Auto-Delivery & Customer Service jwvx456 Modal -->
+  <div class="modal-bg" id="cardModal">
+    <div class="modal">
+      <button class="modal-x" onclick="closeModal('cardModal')">×</button>
+      <h3 id="cardModalTitle">🎟️ 输入卡密解锁无水印保存</h3>
+      <p class="sub">刚才生成的作品已自动存档不会丢失，获取卡密后粘贴下方即可秒去水印保存全部 9 张高清切图：</p>
+
+      <div id="activeCardBar" style="display:none;align-items:center;justify-content:space-between;gap:8px;background:rgba(7,193,96,0.12);border:1px solid rgba(7,193,96,0.45);border-radius:10px;padding:7px 10px;margin-bottom:10px;font-size:12px;color:#3ce089;">
+        <span id="activeCardText">当前卡密：--</span>
+        <button type="button" onclick="clearBoundCard()" style="background:#14141d;border:1px solid #353548;color:#ccc;font-size:11px;padding:2px 8px;border-radius:6px;cursor:pointer;flex-shrink:0;">退出此卡密</button>
+      </div>
+
+      <div class="buy-box">
+        <div class="buy-head">⚡ 24 小时自助秒发卡密（拍下系统自动秒发）</div>
+        <div class="buy-tier-grid">
+          <a class="buy-btn-link buy-tier-hot" href="https://h5.m.goofish.com/item?id=1108966838541" target="_blank" rel="noopener noreferrer" onclick="onTapXianyuBuy()">
+            <span>🛒 去闲鱼自助购卡（24h自动秒发）</span>
+            <span class="buy-price-tag">立即获取 ▸</span>
+          </a>
+        </div>
+        <div class="buy-sub">点上方按钮自动复制口令并打开商品页，拍下系统<b>自动秒发卡密</b>，复制回来粘贴下方即刻解锁！</div>
+      </div>
+
+      <div class="cs-box">
+        <div class="cs-title">💬 没装闲鱼？加客服 V：jwvx456 秒拿卡密</div>
+        <button type="button" class="cs-btn" onclick="copyCsId()">📋 复制客服号</button>
+      </div>
+
+      <form class="code-box" onsubmit="event.preventDefault(); bindCardCode();">
+        <input id="cardInput" placeholder="在此粘贴您的卡密，如 LF-8K3P9A" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" />
+        <button type="submit" id="bindCardBtn" class="btn btn-primary" style="width:auto;padding:10px 18px;font-size:13.5px;flex-shrink:0;" onpointerdown="event.preventDefault(); bindCardCode();" onclick="bindCardCode()">立即解锁</button>
+      </form>
+      <div class="hint" id="cardHint"></div>
+      <div style="font-size:11.5px;color:var(--muted);line-height:1.6;">
+        💡 解锁后，刚才生成的预览图<b>无需重新等待，可直接秒去水印</b>保存全部 9 张大图！同一套作品换照片重新保存也不会重复扣次数。
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Ordered 1-9 Save Modal -->
+  <div class="modal-bg" id="exportModal">
+    <div class="modal" style="max-width:460px;">
+      <button class="modal-x" onclick="closeModal('exportModal')">×</button>
+      <h3>🎉 无水印切图已就绪（按 ①～⑨ 顺序发图）</h3>
+      <p class="sub" id="exportSubDesc">点下方按钮可批量存图；也可<b>点开或长按下方任意单张图</b>直接存入手机相册：</p>
+
+      <div class="webview-tip" id="webviewTip">
+        <div style="margin-bottom:7px;">
+          💡 <b>聊天窗口存图最稳 2 种方式：</b><br/>
+          ① 点下方按钮<b>全屏左右滑保存</b>，或直接<b>长按下方每张图</b>存手机；<br/>
+          ② 想去系统浏览器一键批量下 9 张？点右上角「···」选<b>在浏览器打开</b>（或复制下方专属链接去浏览器粘贴），您换好的照片会自动同步过去！
+        </div>
+        <button type="button" class="btn btn-sm" id="copyBrowserLinkBtn" style="width:100%;border-color:rgba(245,185,66,0.55);color:#ffe09e;background:#111119;" onclick="copyExportBrowserLink()">
+          📋 复制专属同步下载链接（去浏览器打开即刻批量下9张）
+        </button>
+      </div>
+
+      <button class="btn btn-primary" id="primarySaveAllBtn" style="font-size:14.5px;padding:12px;" onclick="saveAllNineSmart()">
+        📲 一键批量保存 ①～⑨ 全部图片（9张）
+      </button>
+
+      <div class="export-grid9" id="exportGrid9"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const IS_LOCAL = false;
+    const API_BASE = 'https://api-pyq.songwany.com';
+    const CIRCLED = ['①','②','③','④','⑤','⑥','⑦','⑧','⑨'];
+    const IS_INAPP_WEBVIEW = /MicroMessenger|QQ\/|XHS|BytedanceWebview|Weibo/i.test(navigator.userAgent || '');
+    const PENDING_TASK_KEY = 'pyq_pending_task_v4';
+    const FREE_USED_LOCAL_KEY = 'pyq_free_used_v1';
+
+    function getQueryParam(name) {
+      try {
+        if (typeof URLSearchParams !== 'undefined') {
+          return new URLSearchParams(location.search).get(name) || '';
+        }
+      } catch (e) {}
+      const reg = new RegExp('[?&]' + name + '=([^&#]*)');
+      const m = reg.exec(location.search || '');
+      return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : '';
+    }
+
+    function markLocalFreeUsed() {
+      try { localStorage.setItem(FREE_USED_LOCAL_KEY, '1'); } catch (e) {}
+      try { document.cookie = 'pyq_free_used=1; max-age=31536000; path=/; SameSite=Lax'; } catch (e) {}
+    }
+    function isLocalFreeUsed() {
+      try { if (localStorage.getItem(FREE_USED_LOCAL_KEY) === '1') return true; } catch (e) {}
+      return /(?:^|;\s*)pyq_free_used=1/.test(document.cookie || '');
+    }
+
+    const SUP_MAP = { '0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹' };
+    const SUB_MAP = { '0':'₀','1':'₁','2':'₂','3':'₃','4':'₄','5':'₅','6':'₆','7':'₇','8':'₈','9':'₉' };
+    const toSup = s => String(s).replace(/[0-9]/g, c => SUP_MAP[c] || c);
+    const toSub = s => String(s).replace(/[0-9]/g, c => SUB_MAP[c] || c);
+
+    const CAPTION_BANK = {
+      newyear: [
+        (y, m, d) => `✦·┈🎆┈·✦ ²⁰²⁶ ⇢ ${toSup(y)}/${toSub(m)}.${toSub(d)} ♡\n🥂 𝓗𝓪𝓹𝓹𝔂 𝓝𝓮𝔀 𝓨𝓮𝓪𝓻 ✨\n｡。旧岁千般皆如意，新年万事定称心 。｡`,
+        (y, m, d) => `🧨 𝐇𝐚𝐩𝐩𝐲 𝐍𝐞𝐰 𝐘𝐞𝐚𝐫 🏮 ${toSup(y)}·${toSub(m)}·${toSub(d)}\n“ 福启新岁 · 萬事順遂 ”\n🐏${toSup(y)} ｜ 💰⁺⁹⁹⁹ ｜ 😊⁺⁹⁹⁹ ｜ 🧧⁺⁹⁹⁹`,
+        (y, m, d) => `📷 咔，𝟸𝟶𝟸𝟼 杀青啦！\n🧣 𝐇𝐢 , ${toSup(y)}/${toSub(m)}.${toSub(d)} ⁰⁰:⁰⁰ 新年上上签，来年多喜乐🧨`,
+        (y, m, d) => `✌🏻🫶🏻✌🏻🫰🏻  ${toSup(y)}/${toSub(m)}.${toSub(d)} ⁰⁰:⁰⁰ 福启新岁🧨\n零点的烟花开启下一个四季 ⸜❤︎⸝\n" 我的 ❷⓿❷❼ 年一定很哇塞 "`,
+        (y, m, d) => `˗ˋˏ🧧ˎˊ˗ ${toSup(y)}·${toSub(m)}·${toSub(d)} 〰️ 羊年顺遂\n✨ 𝓝𝓮𝔀 𝓒𝓱𝓪𝓹𝓽𝓮𝓻 𝟐𝟎𝟐𝟕 🥂\n少生闲气，多赚金币，有趣有盼无灾无难💰`,
+        (y, m, d) => `🎇 今年平安收尾 ²⁰²⁶ ▸ 迎接 ${toSup(y)}.${toSub(m)}.${toSub(d)}\n🫶 零点赴新程，幸福启新篇\n愿接下来的日子，像烟火一样绚烂多彩✨`,
+        (y, m, d) => `🀅🀅🀅 𝐋𝐮𝐜𝐤𝐲 ${toSup(y)}/${toSub(m)}.${toSub(d)} ｜ 𝐻𝑒𝑙𝑙𝑜 𝑁𝑒𝑤 𝑌𝑒𝑎𝑟 💰\n新的一年 祝你 祝我 祝我们\n有钱、有闲、有笑、有好运✨`,
+        (y, m, d) => `¨̮ ᴴᴬᴾᴾᵞ ᴺᴱᵂ ᵞᴱᴬᴿ 🐑 ${toSup(y)}·${toSub(m)}·${toSub(d)}\n💡希望${toSup(y)}  ❤️平安${toSup(y)}  ✅健康${toSup(y)}\n🔮好运${toSup(y)}  🤟开心${toSup(y)}  🧧暴富${toSup(y)}`,
+        (y, m, d) => `˗ˋˏ🥂ˎˊ˗ ₃.₂.₁ 跨年快乐 🏮 ${toSup(y)}/${toSub(m)}.${toSub(d)}\n一岁一礼，一寸欢喜 🌟\n愿新的一年胜过从前年年！`,
+        (y, m, d) => `✦ ⁰⁰:⁰⁰ 钟声敲响 · ${toSup(y)}.${toSub(m)}.${toSub(d)} ✦\n✨ 𝓐𝓵𝓵 𝓲𝓼 𝔀𝓮𝓵𝓵 🎆\n烟火向星辰，所愿皆成真，万事皆胜意`,
+        (y, m, d) => `🎊 𝐧𝐢'𝐡𝐚𝐨 ${toSup(y)} 🧨 ⸝⸝ ${toSup(m)}·${toSub(d)}\n在零点的烟火里和旧岁说再见\n祝我们：年复一年，年赴一年，年富一年✨`,
+        (y, m, d) => `🌟 ²⁰²⁶ 🔚 ²⁰²⁷ · ${toSup(m)}/${toSub(d)} 好运开启\n🥂 𝓒𝓱𝓮𝓮𝓻𝓼 𝓽𝓸 𝓽𝓱𝓮 𝓝𝓮𝔀 𝓨𝓮𝓪𝓻\n改革春风吹满地，新的一年要争气💪`,
+        (y, m, d) => `🧨 叮咚！${toSup(y)}/${toSub(m)}.${toSub(d)} 新年体验卡已生效\n✨ 𝓖𝓸𝓸𝓭 𝓛𝓾𝓬𝓴 𝟏𝟎𝟎% 🐏\n烦恼清零，好运加满，平安喜乐常相伴`,
+        (y, m, d) => `🌙 岁末将至，敬颂冬绥 ²⁰²⁶ ⇢ ${toSup(y)}.${toSub(m)}.${toSub(d)}\n🎇 𝑀𝑎𝑦 𝑎𝑙𝑙 𝑦𝑜𝑢𝑟 𝑤𝑖𝑠ℎ𝑒𝑠 𝑐𝑜𝑚𝑒 𝑡𝑟𝑢𝑒\n煮酒温茶，满怀期待奔赴新岁✨`,
+        (y, m, d) => `🧧 喜乐长安 · ${toSup(y)}/${toSub(m)}.${toSub(d)} ⁰⁰:⁰⁰\n🥂 𝑯𝒆𝒍𝒍𝒐 𝟐𝟎𝟐𝟕 🐏\n愿日子清透，世事皆温柔，所求皆如愿♡`
+      ],
+      spring: [
+        (y, m, d) => `🧨 除夕夜 · 阖家欢 ${toSup(y)}/${toSub(m)}.${toSub(d)} 🏮\n✨ 𝑪𝒉𝒊𝒏𝒆𝒔𝒆 𝑵𝒆𝒘 𝒀𝒆𝒂𝒓 🥟\n人间烟火处，年味渐浓时，岁岁常团圆♡`,
+        (y, m, d) => `˗ˋˏ🧧ˎˊ˗ ${toSup(y)}·${toSub(m)}·${toSub(d)} 恭贺新春 🐏\n🥂 𝓗𝓪𝓹𝓹𝔂 𝓢𝓹𝓻𝓲𝓷𝓰 𝓕𝓮𝓼𝓽𝓲𝓿𝓪𝓵 ✨\n辞暮尔尔，烟火年年，朝朝暮暮，岁岁平安`,
+        (y, m, d) => `🏮 大年初一 · 福气临门 ${toSup(y)}/${toSub(m)}.${toSub(d)}\n💰 羊年大吉 ｜ 喜气羊羊 ｜ 三羊开泰\n拜年啦！祝大家新岁暴富，万事顺遂🧧`,
+        (y, m, d) => `🥟 年夜饭开席啦 · ${toSup(y)}.${toSub(m)}.${toSub(d)} 🥂\n✨ 𝐹𝑎𝑚𝑖𝑙𝑦 𝑅𝑒𝑢𝑛𝑖𝑜𝑛 ❤️\n灯火可亲，家人闲坐，这就是人间最好的光景`,
+        (y, m, d) => `🧨 爆竹声中一岁除 · ${toSup(y)}/${toSub(m)}.${toSub(d)}\n🌟 𝐺𝑜𝑜𝑑 𝐹𝑜𝑟𝑡𝑢𝑛𝑒 & 𝑃𝑒𝑎𝑐𝑒 🏮\n愿新年：百事从欢，顺风顺水顺财神💰`,
+        (y, m, d) => `🧧 迎财神 · 接好运 ${toSup(y)}·${toSub(m)}·${toSub(d)} ⁰⁰:⁰⁰\n🀅 八方来财 ｜ 日进斗金 ｜ 财源滚滚\n新的一年，财运亨通，好运挡不住✨`,
+        (y, m, d) => `✦·┈🏮┈·✦ ${toSup(y)}/${toSub(m)}.${toSub(d)} 新春喜乐 ♡\n🥂 Best Wishes For ${y} ✨\n红红火火过大年，平平安安每一天🧨`,
+        (y, m, d) => `🐏 羊帆起航 · 福满新春 ${toSup(y)}.${toSub(m)}.${toSub(d)}\n✨ 𝐿𝑢𝑐𝑘𝑦 𝑌𝑒𝑎𝑟 𝑜𝑓 𝑡ℎ𝑒 𝑆ℎ𝑒𝑒𝑝 🧧\n愿新岁如春风得意，花开万里，万事胜意`,
+        (y, m, d) => `🎇 烟花照夜白 · ${toSup(y)}/${toSub(m)}.${toSub(d)} 新春夜\n🥂 𝑷𝒆𝒂𝒄𝒆 & 𝑱𝒐𝒚 𝑨𝒍𝒘𝒂𝒚𝒔 ✨\n一屋两人三餐四季，阖家安康皆欢喜❤️`,
+        (y, m, d) => `🍊 大吉大利 · 好事发生 ${toSup(y)}·${toSub(m)}·${toSub(d)}\n✨ 𝐻𝑎𝑝𝑝𝑦 𝐿𝑢𝑛𝑎𝑟 𝑁𝑒𝑤 𝑌𝑒𝑎𝑟 🏮\n所求皆如愿，所行化坦途，多喜乐长安宁`,
+        (y, m, d) => `🧧 红包拿来 · 喜笑颜开 ${toSup(y)}/${toSub(m)}.${toSub(d)}\n✨ 𝑹𝒊𝒄𝒉 & 𝑯𝒂𝒑𝒑𝒚 ${toSup(y)} 💰\n把旧年的疲惫清零，满载新年的福气出发！`,
+        (y, m, d) => `🏮 万家灯火团圆夜 · ${toSup(y)}.${toSub(m)}.${toSub(d)}\n🥂 𝑊𝑎𝑟𝑚 𝑊𝑖𝑛𝑡𝑒𝑟 & 𝑁𝑒𝑤 𝑆𝑝𝑟𝑖𝑛𝑔 ✨\n岁岁年年共占春风，愿家人健康平安顺遂♡`
+      ],
+      birthday: [
+        (y, m, d) => `˗ˋˏ🎂ˎˊ˗ ${toSup(y)}/${toSub(m)}.${toSub(d)} ♡\n🥂 𝓗𝓪𝓹𝓹𝔂 𝓑𝓲𝓻𝓽𝓱𝓭𝓪𝔂 ✨\n" 开启爱与被爱的新一岁 "`,
+        (y, m, d) => `✦·┈🎂┈·✦ ${toSup(y)}·${toSub(m)}·${toSub(d)} 〰️\n✨ 𝐻𝑎𝑝𝑝𝑦 𝐵𝑖𝑟𝑡ℎ𝑑𝑎𝑦 🍰\n｡。岁岁常欢愉，年年皆胜意，慢慢发光 。｡`,
+        (y, m, d) => `⚡🎂⚡ ${toSup(y)}/${toSub(m)}.${toSub(d)} 𝐇𝐀𝐏𝐏𝐘 𝐁𝐈𝐑𝐓𝐇𝐃𝐀𝐘\n新岁上线，甜蜜持续补给 🍰\n烟火绵长，善意相伴，松弛且自在 🎁`,
+        (y, m, d) => `👑 ²⁴/₇ 寿星今日营业 · ${toSup(y)}.${toSub(m)}.${toSub(d)}\n🕯️ 𝑀𝑎𝑘𝑒 𝑎 𝑊𝑖𝑠ℎ ✨\n愿新一岁顺顺当当，平安喜乐，万事胜意！`,
+        (y, m, d) => `✨🎂 ${toSup(y)}/${toSub(m)}.${toSub(d)} ♫ • ** • .¸¸♪ ✨\n𝑯𝒂𝒑𝒑𝒚 𝑩𝒊𝒓𝒕𝒉𝒅𝒂𝒚 🎀\n新的一岁，愿开心、愿多金、愿自由✨`,
+        (y, m, d) => `🎆 ${toSup(y)} · ${toSub(m)} · ${toSub(d)} ∘◦ 🎂\n🦋 𝓗𝓪𝓹𝓹𝔂 𝓑𝓲𝓻𝓽𝓱𝓭𝓪𝔂 🍰\n｡o 拥揽人间烟火，往后日子闪闪发光 o｡`,
+        (y, m, d) => `💗 爱你老己 · 生日快乐 ${toSup(y)}/${toSub(m)}.${toSub(d)}\n🥂 𝑪𝒉𝒆𝒆𝒓𝒔 𝒕𝒐 𝑴𝒚𝒔𝒆𝒍𝒇 ✨\n按自己的节奏长大，做自己永远偏爱的寿星👑`,
+        (y, m, d) => `🕯️ 叮！按时长大一岁 · ${toSup(y)}.${toSub(m)}.${toSub(d)}\n🍰 𝑆𝑤𝑒𝑒𝑡 𝐵𝑖𝑟𝑡ℎ𝑑𝑎𝑦 𝐷𝑎𝑦 ✨\n新岁赴长风，前路皆坦荡，所愿皆圆满♡`,
+        (y, m, d) => `🎈 𝐵𝑖𝑟𝑡ℎ𝑑𝑎𝑦 𝐺𝑖𝑟𝑙 / 𝐵𝑜𝑦 · ${toSup(y)}/${toSub(m)}.${toSub(d)}\n✨ 𝟏𝟎𝟎% 𝑯𝒂𝒑𝒑𝒊𝒏𝒆𝒔𝒔 🎂\n深话浅说，长路慢走，愿岁岁无忧常欢喜`,
+        (y, m, d) => `🌹 鲜花与蛋糕已就位 · ${toSup(y)}·${toSub(m)}·${toSub(d)}\n🥂 𝐻𝑎𝑝𝑝𝑦 𝐵𝑖𝑟𝑡ℎ𝑑𝑎𝑦 𝑇𝑜 𝑀𝑒 ✨\n不祝乘风破浪，只愿平安健康，快乐至上🎁`,
+        (y, m, d) => `🌟 地球观察员已续费一年 · ${toSup(y)}/${toSub(m)}.${toSub(d)}\n🍰 𝐿𝑒𝑣𝑒𝑙 𝑈𝑝 +𝟏 ✨\n有趣有盼，不负心中热爱，生日快乐！`,
+        (y, m, d) => `🥂 敬新一岁的自己 · ${toSup(y)}.${toSub(m)}.${toSub(d)} 🎂\n✨ 𝑀𝑎𝑦 𝐽𝑜𝑦 𝐵𝑒 𝑊𝑖𝑡ℎ 𝑌𝑜𝑢 🕯️\n保持热烈，永远自由，眼里有光心中有爱♡`,
+        (y, m, d) => `🎀 甜度超标的一天 · ${toSup(y)}/${toSub(m)}.${toSub(d)}\n🎂 𝑯𝒂𝒑𝒑𝒚 𝑩-𝑫𝒂𝒚 ✨\n吹灭蜡烛，许个好愿：暴富暴美，好运常在💰`,
+        (y, m, d) => `✦ 🎂 ${toSup(y)}·${toSub(m)}·${toSub(d)} 生辰吉乐 ✦\n✨ 𝐵𝑒𝑠𝑡 𝑊𝑖𝑠ℎ𝑒𝑠 🍰\n一岁一欢喜，感谢每个阶段闪闪发光的自己✨`
+      ],
+      love: [
+        (y, m, d) => `˗ˋˏ💗ˎˊ˗ ${toSup(y)}/${toSub(m)}.${toSub(d)} 〰️ 𝐿𝑜𝑣𝑒 𝑌𝑜𝑢\n🥂 𝓐𝓷𝓷𝓲𝓿𝓮𝓻𝓼𝓪𝓻𝔂 & 𝓢𝔀𝓮𝓮𝓽 𝓓𝓪𝔂 ✨\n" 朝朝暮暮，岁岁年年，年年皆是你 "`,
+        (y, m, d) => `✦·┈🌷┈·✦ ${toSup(y)}·${toSub(m)}·${toSub(d)} ♡\n✨ 𝑅𝑜𝑚𝑎𝑛𝑡𝑖𝑐 𝑀𝑜𝑚𝑒𝑛𝑡𝑠 ⸜❤︎⸝\n想和你跨过的分秒，也想和你走过余生四季`,
+        (y, m, d) => `👩‍❤️‍👨 ${toSup(y)}/${toSub(m)}.${toSub(d)} ⁰⁰:⁰⁰ 甜度满分\n💌 𝑆𝑡𝑎𝑦 𝑊𝑖𝑡ℎ 𝑌𝑜𝑢 𝐹𝑜𝑟𝑒𝑣𝑒𝑟\n日子很长，有你身边就永远晴朗 ☀️`,
+        (y, m, d) => `💍 官宣小甜饼 · ${toSup(y)}.${toSub(m)}.${toSub(d)} ♡\n✨ 𝒀𝒐𝒖 & 𝑴𝒆 𝑨𝒍𝒘𝒂𝒚𝒔 🥂\n人海十万里，幸好遇见你，往后余生请多指教`,
+        (y, m, d) => `🌹 纪念日快乐 · ${toSup(y)}/${toSub(m)}.${toSub(d)} ⸜❤︎⸝\n✨ 𝑯𝒂𝒑𝒑𝒚 𝑨𝒏𝒏𝒊𝒗𝒆𝒓𝒔𝒂𝒓𝒚 🕯️\n喜欢是乍见之欢，爱是久处不厌，岁岁常相伴`,
+        (y, m, d) => `💕 恋爱日常碎片 · ${toSup(y)}·${toSub(m)}·${toSub(d)}\n🥂 𝑆𝑤𝑒𝑒𝑡 𝑇𝑖𝑚𝑒 𝑊𝑖𝑡ℎ 𝑈 ✨\n把平凡的日子过成诗，因为身边有你♡`,
+        (y, m, d) => `✨ ²⁰²⁷ 浪漫存档 · ${toSup(m)}/${toSub(d)} 💑\n💌 𝑀𝑦 𝐹𝑎𝑣𝑜𝑟𝑖𝑡𝑒 𝑃𝑒𝑟𝑠𝑜𝑛\n山河远阔，人间烟火，无一是你，无一不是你`,
+        (y, m, d) => `🌷 偏爱与例外 · ${toSup(y)}/${toSub(m)}.${toSub(d)} ♡\n✨ 𝐿𝑜𝑣𝑒 𝑖𝑛 𝐸𝑣𝑒𝑟𝑦 𝑆𝑒𝑎𝑠𝑜𝑛 🥂\n春夏秋冬，顶峰或平淡，只想和你并肩看风景`,
+        (y, m, d) => `🍬 今日份心动记录 · ${toSup(y)}.${toSub(m)}.${toSub(d)}\n💓 𝑭𝒂𝒍𝒍 𝒊𝒏 𝑳𝒐𝒗𝒆 𝑨𝒈𝒂𝒊𝒏 ✨\n三餐四季，温暖有趣，年年岁岁皆欢喜`,
+        (y, m, d) => `🥂 两个人的小仪式 · ${toSup(y)}/${toSub(m)}.${toSub(d)} ♡\n✨ 𝐵𝑒𝑡𝑡𝑒𝑟 𝑇𝑜𝑔𝑒𝑡ℎ𝑒𝑟 💫\n愿我们既有柴米油盐的踏实，也有风花雪月的浪漫`
+      ],
+      kids: [
+        (y, m, d) => `👶🏻 宝贝成长日记 · ${toSup(y)}/${toSub(m)}.${toSub(d)} ♡\n✨ 𝐿𝑖𝑡𝑡𝑙𝑒 𝐴𝑛𝑔𝑒𝑙 🎈\n陪你慢慢长大，看你笑颜如花，平安喜乐每一天`,
+        (y, m, d) => `👨‍👩‍👧 一家人整整齐齐 · ${toSup(y)}·${toSub(m)}·${toSub(d)}\n🥂 𝑆𝑤𝑒𝑒𝑡 𝐹𝑎𝑚𝑖𝑙𝑦 𝑇𝑖𝑚𝑒 ❤️\n最好的幸福，就是家人在侧，灯火可亲✨`,
+        (y, m, d) => `🍼 人类幼崽可爱存档 · ${toSup(y)}/${toSub(m)}.${toSub(d)}\n🌟 𝑯𝒂𝒑𝒑𝒚 𝑲𝒊𝒅𝒔 𝑫𝒂𝒚 🧸\n愿你童心未泯，眼里有星辰，健康快乐小神兽！`,
+        (y, m, d) => `🎂 小寿星又长大一岁啦 · ${toSup(y)}.${toSub(m)}.${toSub(d)}\n👑 𝐻𝑎𝑝𝑝𝑦 𝐵𝑖𝑟𝑡ℎ𝑑𝑎𝑦 𝐵𝑎𝑏𝑦 ✨\n愿你一生被爱，勇敢自由，无忧无虑茁壮成长♡`,
+        (y, m, d) => `🧸 治愈系小可爱上线 · ${toSup(y)}/${toSub(m)}.${toSub(d)}\n✨ 𝐶𝑢𝑡𝑒 𝑀𝑜𝑚𝑒𝑛𝑡𝑠 𝟏𝟎𝟎% 🎈\n因为有你，平凡的每一天都变得热气腾腾`,
+        (y, m, d) => `🏮 带着小福星迎新年 · ${toSup(y)}·${toSub(m)}·${toSub(d)}\n🧧 𝐿𝑢𝑐𝑘𝑦 𝐵𝑎𝑏𝑦 ${toSup(y)} ✨\n新的一年，愿宝贝吃嘛嘛香，身体倍儿棒！`,
+        (y, m, d) => `☀️ 周末溜娃快乐时光 · ${toSup(y)}/${toSub(m)}.${toSub(d)}\n🌿 𝑆𝑢𝑛𝑛𝑦 & 𝐻𝑎𝑝𝑝𝑦 𝐷𝑎𝑦 ✨\n收集童年每一份小小的快乐，慢慢珍藏📷`,
+        (y, m, d) => `❤️ 家有萌宝，岁岁欢喜 · ${toSup(y)}.${toSub(m)}.${toSub(d)}\n✨ 𝑊𝑎𝑟𝑚 𝐻𝑜𝑚𝑒 & 𝐿𝑜𝑣𝑒 🏡\n不求你大富大贵，只愿你一生平安顺遂`,
+        (y, m, d) => `🎀 满分可爱暴击 · ${toSup(y)}/${toSub(m)}.${toSub(d)} ♡\n🍭 𝑆𝑤𝑒𝑒𝑡𝑖𝑒 𝑃𝑙𝑜𝑔 ✨\n你负责无忧无虑长大，我们负责陪你可可爱爱`
+      ],
+      daily: [
+        (y, m, d) => `✦·┈🍀┈·✦ ${toSup(y)}/${toSub(m)}.${toSub(d)} ♡\n✨ 𝓖𝓸𝓸𝓭 𝓛𝓾𝓬𝓴 & 𝓑𝓮 𝓗𝓪𝓹𝓹𝔂 🥂\n｡。生活明朗，万物可爱，好运正在派送中 。｡`,
+        (y, m, d) => `📷 𝐿𝑖𝑓𝑒 𝑃𝑙𝑜𝑔 · ${toSup(y)}.${toSub(m)}.${toSub(d)} 〰️\n🌤️ 碎片日常，浪漫收藏 ✨\n保持热爱，奔赴下一场山海`,
+        (y, m, d) => `˗ˋˏ💰ˎˊ˗ ${toSup(y)}/${toSub(m)}.${toSub(d)} 好运置顶\n✨ 𝑨𝒍𝒍 𝒊𝒔 𝒘𝒆𝒍𝒍 🌟\n顺风顺水顺财神，有钱有闲有好心情！`,
+        (y, m, d) => `☕ 偷得浮生半日闲 · ${toSup(y)}·${toSub(m)}·${toSub(d)}\n🌷 𝐶ℎ𝑖𝑙𝑙 & 𝑅𝑒𝑙𝑎𝑥 𝐷𝑎𝑦 ✨\n把节奏放慢，吹吹温柔的风，享受当下好时光`,
+        (y, m, d) => `🥂 和好朋友的快乐碎片 · ${toSup(y)}/${toSub(m)}.${toSub(d)}\n✨ 𝑩𝒆𝒔𝒕 𝑭𝒓𝒊𝒆𝒏𝒅𝒔 𝑭𝒐𝒓𝒆𝒗𝒆𝒓 👯‍♀️\n见面就是解药，每次相聚都开心到冒泡！`,
+        (y, m, d) => `✈️ 在路上 · 看世界 ${toSup(y)}.${toSub(m)}.${toSub(d)} 🌍\n🌤️ 𝑇𝑟𝑎𝑣𝑒𝑙 & 𝐹𝑟𝑒𝑒𝑑𝑜𝑚 ✨\n去吹不同地方的风，去见未曾见过的风景`,
+        (y, m, d) => `🌸 今日份好心情已签收 · ${toSup(y)}/${toSub(m)}.${toSub(d)}\n✨ 𝐻𝑎𝑣𝑒 𝑎 𝑁𝑖𝑐𝑒 𝐷𝑎𝑦 ♡\n不慌不忙，向阳生长，日子总会闪闪发光`,
+        (y, m, d) => `🍲 人间烟火气，最抚凡人心 · ${toSup(y)}·${toSub(m)}·${toSub(d)}\n✨ 𝑌𝑢𝑚𝑚𝑦 & 𝐻𝑎𝑝𝑝𝑦 😋\n唯有美食与好心情不可辜负！`,
+        (y, m, d) => `🌟 近期生活九宫格汇报 · ${toSup(y)}/${toSub(m)}.${toSub(d)}\n📷 𝑀𝑒𝑚𝑜𝑟𝑖𝑒𝑠 𝐶𝑜𝑙𝑙𝑒𝑐𝑡𝑖𝑜𝑛 ✨\n平淡琐碎的日子，拼凑起来也是满满的温柔`,
+        (y, m, d) => `🍀 万事胜意，好运常伴 · ${toSup(y)}.${toSub(m)}.${toSub(d)}\n✨ 𝐾𝑒𝑒𝑝 𝑆𝑚𝑖𝑙𝑖𝑛𝑔 ☀️\n少想没用的事，多爱值得的人，每天都要开心呀`
+      ]
+    };
+
+    const state = {
+      mode: 'free',
+      cardCode: localStorage.getItem('pyq_card_code') || '',
+      credits: 0,
+      freeCredits: 1,
+      dailyExhausted: false,
+
+      hasWork: false,
+      baseMasterDataUrl: null,
+      currentWorkUnlocked: false,
+
+      captionCat: 'newyear',
+      captionIdx: 0,
+
+      selectedTile: 0,
+      pendingPickerTile: 0,
+      photoSlots: null, // null = unknown, [] = 0 photo slots, [3,4,5] = detected 0-based photo slots
+      baseTiles: Array(9).fill(null),
+      userTilePhotos: Array(9).fill(null), // { img, dataUrl, zoom:1, panX:0, panY:0 }
+
+      rawUploadImg: null,
+      cropPanX: 0,
+      cropPanY: 0,
+      croppedRefDataUrl: null,
+
+      exportUrlsCache: [],
+      exportHttpsUrls: [],
+      exportSid: '',
+      exportBlobsCache: [],
+      busy: false,
+      pollToken: 0,
+      lastPollBeat: 0,
+      workTs: 0,
+      verifyingCard: false,
+      pendingExportAfterCard: false
+    };
+
+    // ================= DEVICE ID + PENDING TASK HELPERS =================
+    function getDeviceId() {
+      let id = '';
+      const urlBdid = getQueryParam('bdid');
+      if (urlBdid && /^[A-Za-z0-9_-]{6,64}$/.test(urlBdid)) id = urlBdid;
+      if (!id) {
+        try { id = localStorage.getItem('pyq_did') || ''; } catch (e) {}
+      }
+      if (!id) {
+        const m = (document.cookie || '').match(/(?:^|;\s*)pyq_did=([A-Za-z0-9_-]+)/);
+        if (m) id = m[1];
+      }
+      if (!id) id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+      try { localStorage.setItem('pyq_did', id); } catch (e) {}
+      try { document.cookie = `pyq_did=${id}; max-age=31536000; path=/; SameSite=Lax`; } catch (e) {}
+      return id;
+    }
+    const DEVICE_ID = getDeviceId();
+
+    function readPending() {
+      try {
+        const p = JSON.parse(localStorage.getItem(PENDING_TASK_KEY) || 'null');
+        if (p && (p.taskId || p.reqId) && (Date.now() - (p.t0 || 0) < 20 * 60 * 1000)) return p;
+      } catch (e) {}
+      try { localStorage.removeItem(PENDING_TASK_KEY); } catch (e) {}
+      return null;
+    }
+    function writePending(p) {
+      try { localStorage.setItem(PENDING_TASK_KEY, JSON.stringify({ reqId: p.reqId || '', taskId: p.taskId || '', t0: p.t0 || Date.now() })); } catch (e) {}
+    }
+    function clearPending() {
+      try { localStorage.removeItem(PENDING_TASK_KEY); } catch (e) {}
+    }
+
+    // fetch with timeout so a request frozen in the background never hangs forever
+    async function fetchJsonWithTimeout(url, opts, ms) {
+      const options = opts || {};
+      const timeoutMs = ms || 12000;
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+      try {
+        const fetchOpts = ctrl ? Object.assign({}, options, { signal: ctrl.signal }) : options;
+        const res = await fetch(url, fetchOpts);
+        let data = null;
+        try { data = await res.json(); } catch (e) { data = null; }
+        return { res, data };
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+
+    // ================= INDEXED-DB PERSISTENT WORKSPACE STORAGE =================
+    function openWorkspaceDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return resolve(null);
+        const req = indexedDB.open('pyq_studio_v4', 1);
+        req.onupgradeneeded = e => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('workspace')) {
+            db.createObjectStore('workspace');
+          }
+        };
+        req.onsuccess = e => resolve(e.target.result);
+        req.onerror = () => resolve(null);
+      });
+    }
+
+    async function saveWorkspaceToIDB() {
+      try {
+        const db = await openWorkspaceDB();
+        if (!db) return;
+        const userPhotos = [];
+        for (let i = 0; i < 9; i++) {
+          const u = state.userTilePhotos[i];
+          if (u && u.dataUrl) {
+            userPhotos.push({ idx: i, dataUrl: u.dataUrl, zoom: u.zoom || 1, panX: u.panX || 0, panY: u.panY || 0 });
+          }
+        }
+        const payload = {
+          baseDataUrl: state.baseMasterDataUrl || null,
+          currentWorkUnlocked: Boolean(state.currentWorkUnlocked),
+          croppedRefDataUrl: state.croppedRefDataUrl || null,
+          photoSlots: Array.isArray(state.photoSlots) ? state.photoSlots : null,
+          userPhotos,
+          workTs: state.workTs || Date.now(),
+          ts: Date.now()
+        };
+        await new Promise(res => {
+          const tx = db.transaction('workspace', 'readwrite');
+          tx.objectStore('workspace').put(payload, 'latest');
+          tx.oncomplete = () => res();
+          tx.onerror = () => res();
+        });
+      } catch (e) {}
+    }
+
+    async function loadWorkspaceFromIDB() {
+      try {
+        const db = await openWorkspaceDB();
+        if (!db) return null;
+        return await new Promise(res => {
+          const tx = db.transaction('workspace', 'readonly');
+          const req = tx.objectStore('workspace').get('latest');
+          req.onsuccess = () => res(req.result || null);
+          req.onerror = () => res(null);
+        });
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function clearWorkspaceIDB() {
+      try {
+        localStorage.removeItem(PENDING_TASK_KEY);
+        const db = await openWorkspaceDB();
+        if (!db) return;
+        await new Promise(res => {
+          const tx = db.transaction('workspace', 'readwrite');
+          tx.objectStore('workspace').delete('latest');
+          tx.oncomplete = () => res();
+          tx.onerror = () => res();
+        });
+      } catch (e) {}
+    }
+
+    function loadImageAsync(src) {
+      return new Promise((resolve, reject) => {
+        const im = new Image();
+        im.crossOrigin = 'anonymous';
+        im.onload = () => resolve(im);
+        im.onerror = reject;
+        im.src = src;
+      });
+    }
+
+    async function restoreSavedWorkspaceIfAny() {
+      const saved = await loadWorkspaceFromIDB();
+      // Keep saved workspace for 7 days
+      if (!saved || (Date.now() - (saved.ts || 0) > 7 * 86400000)) return false;
+
+      if (saved.croppedRefDataUrl) {
+        state.croppedRefDataUrl = saved.croppedRefDataUrl;
+        document.getElementById('croppedThumbImg').src = saved.croppedRefDataUrl;
+        document.getElementById('cloneEmptyPrompt').style.display = 'none';
+        document.getElementById('cloneLoadedPrompt').style.display = 'flex';
+      }
+
+      if (saved.baseDataUrl) {
+        try {
+          const baseImg = await loadImageAsync(saved.baseDataUrl);
+          state.baseMasterDataUrl = saved.baseDataUrl;
+          state.currentWorkUnlocked = Boolean(saved.currentWorkUnlocked);
+          state.photoSlots = Array.isArray(saved.photoSlots) ? saved.photoSlots : null;
+          state.workTs = saved.workTs || saved.ts || 0;
+          state.userTilePhotos = Array(9).fill(null);
+
+          if (Array.isArray(saved.userPhotos)) {
+            for (const item of saved.userPhotos) {
+              if (item && typeof item.idx === 'number' && item.dataUrl) {
+                try {
+                  const uImg = await loadImageAsync(item.dataUrl);
+                  state.userTilePhotos[item.idx] = {
+                    img: uImg,
+                    dataUrl: item.dataUrl,
+                    zoom: item.zoom || 1,
+                    panX: item.panX || 0,
+                    panY: item.panY || 0
+                  };
+                } catch (e) {}
+              }
+            }
+          }
+
+          state.hasWork = true;
+          markLocalFreeUsed();
+          document.getElementById('step2Card').style.display = 'block';
+          document.getElementById('previewTagLabel').textContent = '✅ 已自动找回上次记录';
+          updateBatchPillUI();
+          sliceFull3x3Image(baseImg);
+          updateAdjustBoxUI();
+          if (state.photoSlots === null) backfillPhotoSlotsIfNeeded();
+          return true;
+        } catch (e) {}
+      }
+      return false;
+    }
+
+    // Called whenever the page becomes visible again (back from another app / chat / BFCache)
+    function checkAutoReopenPasteModal() {
+      try {
+        const ts = Number(localStorage.getItem('pyq_await_paste_ts') || '0');
+        if (ts > 0 && (Date.now() - ts < 15 * 60 * 1000)) {
+          localStorage.removeItem('pyq_await_paste_ts');
+          if (!(state.mode === 'card' && state.credits > 0)) {
+            openCardModal(false, Boolean(state.hasWork && !state.currentWorkUnlocked));
+            setTimeout(() => {
+              const inp = document.getElementById('cardInput');
+              if (inp) inp.focus();
+            }, 180);
+          }
+        }
+      } catch (e) {}
+    }
+
+    function onPageVisible() {
+      const p = readPending();
+      if (p) {
+        // Restart polling if not polling, or if the old loop got frozen in background
+        if (!state.busy || Date.now() - (state.lastPollBeat || 0) > 8000) {
+          startPolling(p, true);
+        }
+        return;
+      }
+      checkAutoReopenPasteModal();
+      if (!state.busy) refreshQuota(state.cardCode, true);
+    }
+
+    async function restoreFromSharedExportSid(sid) {
+      try {
+        const cleanSid = String(sid || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+        if (!cleanSid) return false;
+        const { res, data } = await fetchJsonWithTimeout(`${API_BASE}/api/export-stash?s=${encodeURIComponent(cleanSid)}`, {}, 12000);
+        if (!res.ok || !data || !data.ok || !Array.isArray(data.tiles) || data.tiles.length !== 9) {
+          showToast('❌ ' + ((data && data.error) || '同步链接已过期，请回原页面重新点保存'));
+          return false;
+        }
+
+        // Load all 9 finished swapped-photo tiles directly into Step 2 AND pop open Export Save Modal!
+        for (let i = 0; i < 9; i++) {
+          const im = await loadImageAsync(data.tiles[i]);
+          const cv = document.createElement('canvas');
+          cv.width = 900; cv.height = 900;
+          cv.getContext('2d').drawImage(im, 0, 0, 900, 900);
+          state.baseTiles[i] = cv;
+        }
+        state.userTilePhotos = Array(9).fill(null);
+        state.currentWorkUnlocked = true;
+        state.hasWork = true;
+        state.exportSid = cleanSid;
+        state.exportUrlsCache = data.tiles;
+        state.exportHttpsUrls = data.tiles.map((_, idx) => `${API_BASE}/api/export-tile?s=${encodeURIComponent(cleanSid)}&i=${idx}`);
+        state.exportBlobsCache = await Promise.all(data.tiles.map(async u => (await fetch(u)).blob()));
+
+        document.getElementById('step2Card').style.display = 'block';
+        document.getElementById('previewTagLabel').textContent = '✅ 已同步您的全部无水印成品';
+        renderInteractiveNineGrid();
+        renderExportGridCells(state.exportHttpsUrls);
+        openModal('exportModal');
+        showToast('🎉 已同步全部 9 张成品！点按钮即可一键批量下载');
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function init() {
+      // 0. Instant non-blocking first paint (<50ms even on slow networks & old phones!)
+      updateCaptionText();
+      initCropperDrag();
+      if (IS_LOCAL) document.getElementById('devBar').style.display = 'block';
+      if (IS_INAPP_WEBVIEW) {
+        document.getElementById('webviewTip').style.display = 'block';
+        const pBtn = document.getElementById('primarySaveAllBtn');
+        if (pBtn) pBtn.textContent = '📲 全屏大图左右滑快速存相册（9张）';
+      }
+      if (state.cardCode) document.getElementById('cardInput').value = state.cardCode;
+      updateQuotaUI();
+
+      // Register resume listeners immediately without waiting for network
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') onPageVisible();
+      });
+      window.addEventListener('pageshow', e => {
+        if (e.persisted) onPageVisible();
+      });
+      window.addEventListener('online', onPageVisible);
+
+      // Resume local in-progress task immediately if present
+      const p = readPending();
+      if (p) startPolling(p, true);
+
+      // Run IndexedDB workspace restore & backend quota check asynchronously so UI never stalls
+      setTimeout(async () => {
+        const urlSid = getQueryParam('s');
+        if (urlSid) {
+          const synced = await restoreFromSharedExportSid(urlSid);
+          if (synced) {
+            refreshQuota(state.cardCode, true);
+            return;
+          }
+        }
+        await restoreSavedWorkspaceIfAny();
+        await refreshQuota(state.cardCode, true);
+        checkAutoReopenPasteModal();
+      }, 16);
+    }
+
+    // ================= 6-CATEGORY MINI-DATE CAPTION =================
+    function selectCaptionCategory(cat) {
+      state.captionCat = cat;
+      state.captionIdx = 0;
+      document.querySelectorAll('#capCatTabs .cap-cat-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.cat === cat);
+      });
+      updateCaptionText();
+    }
+
+    function updateCaptionText() {
+      const val = document.getElementById('dateInput').value || '2027-01-01';
+      const [y, m, d] = val.split('-');
+      const list = CAPTION_BANK[state.captionCat] || CAPTION_BANK.newyear;
+      const curIdx = state.captionIdx % list.length;
+      const fn = list[curIdx];
+      document.getElementById('postCaptionText').textContent = fn(y || '2027', m || '01', d || '01');
+      const nextBtn = document.getElementById('nextCapBtn');
+      if (nextBtn) nextBtn.textContent = `🎲 换一句 (${curIdx + 1}/${list.length})`;
+    }
+
+    function onCaptionDateChange() {
+      updateCaptionText();
+      showToast('📅 已同步更新配文里的迷你小日期');
+    }
+
+    function nextCaptionStyle() {
+      const list = CAPTION_BANK[state.captionCat] || CAPTION_BANK.newyear;
+      state.captionIdx = (state.captionIdx + 1) % list.length;
+      updateCaptionText();
+    }
+
+    function copyCaption() {
+      copyText(document.getElementById('postCaptionText').textContent, '✅ 已复制花体配文，直接去粘贴即可！');
+    }
+    function copyCsId() {
+      try { localStorage.setItem('pyq_await_paste_ts', String(Date.now())); } catch (e) {}
+      copyText('jwvx456', '✅ 已复制客服号：jwvx456，获取卡密后重新打开本页即可直接去水印保存！');
+    }
+    function onTapXianyuBuy() {
+      try { localStorage.setItem('pyq_await_paste_ts', String(Date.now())); } catch (e) {}
+      const tokenStr = '【闲鱼】https://m.tb.cn/h.jDZqeYD?tk=CKAS6phuenp MF937';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(tokenStr).catch(() => {});
+      } else {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = tokenStr; document.body.appendChild(ta); ta.select();
+          document.execCommand('copy'); document.body.removeChild(ta);
+        } catch (e) {}
+      }
+      showToast('✅ 正在打开商品页（已同步复制口令，打开闲鱼App也会自动弹出）');
+    }
+    function copyText(text, msg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(msg)).catch(() => fallbackCopy(text, msg));
+      } else fallbackCopy(text, msg);
+    }
+    function fallbackCopy(text, msg) {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); document.body.removeChild(ta);
+      showToast(msg);
+    }
+
+    // ================= V2 DUAL-MODE BORDER-FREE 3x3 SLICER & 1-TAP ALBUM PICKER =================
+    function detectAxisSegments(data, size, isVertical, isDarkNightPoster) {
+      function segStats(pos, t0, t1) {
+        const a = Math.max(8, Math.round(size * t0));
+        const b = Math.min(size - 8, Math.round(size * t1));
+        const n = Math.max(1, b - a);
+        let sR = 0, sG = 0, sB = 0, qR = 0, qG = 0, qB = 0;
+        for (let k = a; k < b; k++) {
+          const x = isVertical ? pos : k;
+          const y = isVertical ? k : pos;
+          const p = (y * size + x) * 4;
+          const r = data[p], g = data[p + 1], bl = data[p + 2];
+          sR += r; sG += g; sB += bl;
+          qR += r * r; qG += g * g; qB += bl * bl;
+        }
+        const mR = sR / n, mG = sG / n, mB = sB / n;
+        const vr = Math.max(0, qR / n - mR * mR);
+        const vg = Math.max(0, qG / n - mG * mG);
+        const vb = Math.max(0, qB / n - mB * mB);
+        return { mR, mG, mB, lum: (mR + mG + mB) / 3, std: Math.sqrt((vr + vg + vb) / 3) };
+      }
+
+      function lineProfile(pos) {
+        const p = Math.max(0, Math.min(size - 1, Math.round(pos)));
+        const full = segStats(p, 0.03, 0.97);
+        const g0 = segStats(p, 0.06, 0.27);
+        const g1 = segStats(p, 0.39, 0.61);
+        const g2 = segStats(p, 0.73, 0.94);
+        const spreadR = Math.max(g0.mR, g1.mR, g2.mR) - Math.min(g0.mR, g1.mR, g2.mR);
+        const spreadG = Math.max(g0.mG, g1.mG, g2.mG) - Math.min(g0.mG, g1.mG, g2.mG);
+        const spreadB = Math.max(g0.mB, g1.mB, g2.mB) - Math.min(g0.mB, g1.mB, g2.mB);
+        const interSpread = (spreadR + spreadG + spreadB) / 3;
+        return Object.assign({}, full, { interSpread, score: full.std + 0.55 * interSpread });
+      }
+
+      function colorDiff(a, b) {
+        return (Math.abs(a.mR - b.mR) + Math.abs(a.mG - b.mG) + Math.abs(a.mB - b.mB)) / 3;
+      }
+
+      // Locate the 2 inner divider bands (search ±6.5% window to tolerate off-center finger cropping!)
+      function findDividerBand(center) {
+        const minP = Math.max(18, Math.round(center - size * 0.065));
+        const maxP = Math.min(size - 19, Math.round(center + size * 0.065));
+        const profs = {};
+        let bestP = Math.round(center), bestScore = 1e9;
+        for (let p = minP; p <= maxP; p++) {
+          profs[p] = lineProfile(p);
+          if (profs[p].score < bestScore) {
+            bestScore = profs[p].score;
+            bestP = p;
+          }
+        }
+
+        const base = profs[bestP];
+        if (bestScore < 19) {
+          // Pure-black night sky without contrasting divider: treat as borderless seamless poster
+          if (isDarkNightPoster && base.lum < 45) {
+            return { found: false, L: center, R: center };
+          }
+          const maxHalf = Math.round(size * 0.026);
+          const scoreLimit = Math.max(19, bestScore * 2.1);
+          let L = bestP, R = bestP;
+          while (L > minP && (bestP - L) < maxHalf) {
+            const pr = profs[L - 1] || lineProfile(L - 1);
+            if (pr.score <= scoreLimit && colorDiff(pr, base) <= 16) L--;
+            else break;
+          }
+          while (R < maxP && (R - bestP) < maxHalf) {
+            const pr = profs[R + 1] || lineProfile(R + 1);
+            if (pr.score <= scoreLimit && colorDiff(pr, base) <= 16) R++;
+            else break;
+          }
+
+          // Flank contrast verification: ensures [L..R] is a true thin divider bar contrasting against neighboring tiles,
+          // NEVER mistaking a flat sky/solid background on a seamless original photo for a grid line!
+          const bandWidth = R - L + 1;
+          const flankL = lineProfile(Math.max(4, L - 7));
+          const flankR = lineProfile(Math.min(size - 5, R + 7));
+          const contrastL = Math.max(colorDiff(base, flankL), flankL.score - base.score);
+          const contrastR = Math.max(colorDiff(base, flankR), flankR.score - base.score);
+
+          if (bandWidth <= maxHalf * 1.85 && contrastL >= 15 && contrastR >= 15) {
+            const pad = 2.2;
+            return { found: true, L: Math.max(0, L - pad), R: Math.min(size, R + pad), base };
+          }
+        }
+        return { found: false, L: center, R: center };
+      }
+
+      const g1 = findDividerBand(size / 3);
+      const g2 = findDividerBand((size * 2) / 3);
+
+      // Mode A: Seamless original photo or borderless shape poster -> exact 1/3, 2/3 seamless cut (0 pixels eaten!)
+      if (!g1.found || !g2.found) {
+        return {
+          hasGrid: false,
+          segs: [
+            [0, 1 / 3],
+            [1 / 3, 2 / 3],
+            [2 / 3, 1]
+          ]
+        };
+      }
+
+      // Mode B: Gridded 3x3 poster -> use exact middle-tile span (g2.L - g1.R) to strip all 4 outer margins symmetrically
+      // without ever eating white backgrounds around irregular shapes (apples, hearts, cutouts)!
+      const midTileSpan = g2.L - g1.R;
+      let finalStart = 0;
+      let finalEnd = size;
+
+      if (midTileSpan > size * 0.24 && midTileSpan < size * 0.35) {
+        const symStart = g1.L - midTileSpan;
+        const symEnd = g2.R + midTileSpan;
+        if (symStart > 0 && symStart < size * 0.08) finalStart = symStart;
+        if (symEnd < size && (size - symEnd) < size * 0.08) finalEnd = symEnd;
+      }
+
+      // Micro-nudge (up to 1.2%) if 1-3px of outer divider frame still touches finalStart / finalEnd
+      const maxNudge = Math.round(size * 0.012);
+      let sIdx = Math.round(finalStart);
+      while (sIdx < Math.round(finalStart) + maxNudge && sIdx < size * 0.09) {
+        const pr = lineProfile(sIdx);
+        if (pr.score < 16 && colorDiff(pr, g1.base) <= 14) {
+          const ahead = lineProfile(sIdx + 10);
+          if (Math.max(colorDiff(pr, ahead), ahead.score - pr.score) >= 16) sIdx++;
+          else break;
+        } else break;
+      }
+      finalStart = Math.max(finalStart, sIdx);
+
+      let eIdx = Math.round(finalEnd) - 1;
+      while (eIdx > Math.round(finalEnd) - 1 - maxNudge && eIdx > size * 0.91) {
+        const pr = lineProfile(eIdx);
+        if (pr.score < 16 && colorDiff(pr, g2.base) <= 14) {
+          const ahead = lineProfile(eIdx - 10);
+          if (Math.max(colorDiff(pr, ahead), ahead.score - pr.score) >= 16) eIdx--;
+          else break;
+        } else break;
+      }
+      finalEnd = Math.min(finalEnd, eIdx + 1);
+
+      const s0 = Math.max(0, finalStart / size);
+      const s3 = Math.min(1, finalEnd / size);
+      const g1L = g1.L / size, g1R = g1.R / size;
+      const g2L = g2.L / size, g2R = g2.R / size;
+      return {
+        hasGrid: true,
+        segs: [
+          [s0, Math.max(s0 + 0.2, g1L)],
+          [g1R, Math.max(g1R + 0.2, g2L)],
+          [g2R, Math.max(g2R + 0.2, s3)]
+        ]
+      };
+    }
+
+    // Stage 2 (runs ONLY on gridded 3x3 posters): micro-shaves up to 2% (max 6/300) if AI slightly wobbled a divider line by a few pixels,
+    // keeping neighboring tiles aligned while leaving true white/night-sky backgrounds untouched.
+    function shaveResidualTileBorders(img, sx, sy, sw, sh) {
+      const P = 300;
+      const cv = document.createElement('canvas');
+      cv.width = P; cv.height = P;
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, P, P);
+      const d = ctx.getImageData(0, 0, P, P).data;
+
+      function edgeLineInfo(side, depth) {
+        let sR = 0, sG = 0, sB = 0, qLum = 0, sLum = 0, whiteCnt = 0, darkCnt = 0;
+        const a = 24, b = P - 24, n = b - a;
+        for (let k = a; k < b; k++) {
+          let x, y;
+          if (side === 'top') { x = k; y = depth; }
+          else if (side === 'bottom') { x = k; y = P - 1 - depth; }
+          else if (side === 'left') { x = depth; y = k; }
+          else { x = P - 1 - depth; y = k; }
+          const p = (y * P + x) * 4;
+          const r = d[p], g = d[p + 1], bl = d[p + 2];
+          const lum = (r + g + bl) / 3;
+          sR += r; sG += g; sB += bl;
+          sLum += lum; qLum += lum * lum;
+          if (r > 214 && g > 214 && bl > 214) whiteCnt++;
+          if (r < 34 && g < 34 && bl < 34) darkCnt++;
+        }
+        const mR = sR / n, mG = sG / n, mB = sB / n, mLum = sLum / n;
+        const std = Math.sqrt(Math.max(0, qLum / n - mLum * mLum));
+        return { mR, mG, mB, mLum, std, whiteFrac: whiteCnt / n, darkFrac: darkCnt / n };
+      }
+
+      function measureSideTrim(side) {
+        const ref1 = edgeLineInfo(side, 12);
+        const ref2 = edgeLineInfo(side, 16);
+        const refR = (ref1.mR + ref2.mR) / 2;
+        const refG = (ref1.mG + ref2.mG) / 2;
+        const refB = (ref1.mB + ref2.mB) / 2;
+        const refWhite = Math.max(ref1.whiteFrac, ref2.whiteFrac);
+        const refDark = Math.max(ref1.darkFrac, ref2.darkFrac);
+
+        let trim = 0;
+        const maxD = 6;
+        for (let dep = 0; dep < maxD; dep++) {
+          const cur = edgeLineInfo(side, dep);
+          const diff = (Math.abs(cur.mR - refR) + Math.abs(cur.mG - refG) + Math.abs(cur.mB - refB)) / 3;
+          const isWhiteBar = (cur.whiteFrac > 0.72 || (cur.mLum > 216 && cur.std < 24)) && refWhite < 0.3 && diff > 28;
+          const isDarkBar = (cur.darkFrac > 0.78 || (cur.mLum < 32 && cur.std < 18)) && refDark < 0.25 && diff > 34;
+          if (isWhiteBar || isDarkBar) {
+            trim = dep + 1;
+          } else if (trim > 0 && dep <= trim && diff > 22 && cur.std < 24 && (cur.mLum > 196 || cur.mLum < 40)) {
+            trim = dep + 1;
+          } else {
+            break;
+          }
+        }
+        return trim > 0 ? Math.min(maxD + 1, trim + 0.9) / P : 0;
+      }
+
+      const tTop = measureSideTrim('top');
+      const tBot = measureSideTrim('bottom');
+      const tLeft = measureSideTrim('left');
+      const tRight = measureSideTrim('right');
+
+      return {
+        sx: sx + sw * tLeft,
+        sy: sy + sh * tTop,
+        sw: Math.max(40, sw * (1 - tLeft - tRight)),
+        sh: Math.max(40, sh * (1 - tTop - tBot))
+      };
+    }
+
+    function sliceFull3x3Image(img) {
+      const side = Math.min(img.width, img.height);
+      const ox = (img.width - side) / 2;
+      const oy = (img.height - side) / 2;
+
+      const P = 750;
+      const probe = document.createElement('canvas');
+      probe.width = P; probe.height = P;
+      const pctx = probe.getContext('2d');
+      pctx.drawImage(img, ox, oy, side, side, 0, 0, P, P);
+      const imgData = pctx.getImageData(0, 0, P, P).data;
+
+      // Sample interior points to detect if the poster itself is a pure-black night-sky theme
+      let darkSamples = 0, totalSamples = 0;
+      for (let gy = 0; gy < 3; gy++) {
+        for (let gx = 0; gx < 3; gx++) {
+          for (let subY = 0.25; subY <= 0.75; subY += 0.25) {
+            for (let subX = 0.25; subX <= 0.75; subX += 0.25) {
+              const px = Math.round(((gx + subX) / 3) * P);
+              const py = Math.round(((gy + subY) / 3) * P);
+              const idx = (py * P + px) * 4;
+              if (imgData[idx] < 32 && imgData[idx + 1] < 32 && imgData[idx + 2] < 32) darkSamples++;
+              totalSamples++;
+            }
+          }
+        }
+      }
+      const isDarkNightPoster = (darkSamples / Math.max(1, totalSamples)) > 0.52;
+
+      const xRes = detectAxisSegments(imgData, P, true, isDarkNightPoster);
+      const yRes = detectAxisSegments(imgData, P, false, isDarkNightPoster);
+      const xSegs = xRes.segs;
+      const ySegs = yRes.segs;
+      const shouldMicroShave = xRes.hasGrid || yRes.hasGrid;
+
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+          const idx = r * 3 + c;
+          const rawSx = ox + xSegs[c][0] * side;
+          const rawSw = (xSegs[c][1] - xSegs[c][0]) * side;
+          const rawSy = oy + ySegs[r][0] * side;
+          const rawSh = (ySegs[r][1] - ySegs[r][0]) * side;
+
+          const clean = shouldMicroShave
+            ? shaveResidualTileBorders(img, rawSx, rawSy, rawSw, rawSh)
+            : { sx: rawSx, sy: rawSy, sw: rawSw, sh: rawSh };
+
+          const cv = document.createElement('canvas');
+          cv.width = 900; cv.height = 900;
+          const ctx = cv.getContext('2d');
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, clean.sx, clean.sy, clean.sw, clean.sh, 0, 0, 900, 900);
+          state.baseTiles[idx] = cv;
+        }
+      }
+      renderInteractiveNineGrid();
+    }
+
+    function paintTileToCanvas(out, idx, includeWatermark) {
+      if (out.width !== 900) out.width = 900;
+      if (out.height !== 900) out.height = 900;
+      const ctx = out.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+
+      const userPhoto = state.userTilePhotos[idx];
+      if (userPhoto && userPhoto.img) {
+        const im = userPhoto.img;
+        const zoom = userPhoto.zoom || 1;
+        const baseScale = Math.max(900 / im.width, 900 / im.height) * zoom;
+        const dw = im.width * baseScale;
+        const dh = im.height * baseScale;
+        const maxShiftX = Math.max(0, (dw - 900) / 2);
+        const maxShiftY = Math.max(0, (dh - 900) / 2);
+        const dx = (900 - dw) / 2 + ((userPhoto.panX || 0) / 100) * maxShiftX;
+        const dy = (900 - dh) / 2 + ((userPhoto.panY || 0) / 100) * maxShiftY;
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, 900, 900);
+        ctx.drawImage(im, dx, dy, dw, dh);
+      } else if (state.baseTiles[idx]) {
+        ctx.clearRect(0, 0, 900, 900);
+        ctx.drawImage(state.baseTiles[idx], 0, 0, 900, 900);
+      }
+
+      const canUseClean = Boolean(state.currentWorkUnlocked);
+      if (includeWatermark && !canUseClean && !userPhoto) {
+        ctx.save();
+        ctx.translate(450, 450);
+        ctx.rotate(-0.36);
+        ctx.textAlign = 'center';
+        ctx.font = '800 42px "PingFang SC","Microsoft YaHei",sans-serif';
+        ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+        ctx.lineWidth = 4;
+        ctx.fillStyle = 'rgba(255,255,255,0.34)';
+        ctx.strokeText('预览样图 · 客服 jwvx456', 0, -20);
+        ctx.fillText('预览样图 · 客服 jwvx456', 0, -20);
+        ctx.strokeText('卡密解锁无水印原图', 0, 40);
+        ctx.fillText('卡密解锁无水印原图', 0, 40);
+        ctx.restore();
+      }
+      return out;
+    }
+
+    function renderTileCanvas(idx, includeWatermark) {
+      const out = document.createElement('canvas');
+      out.width = 900; out.height = 900;
+      return paintTileToCanvas(out, idx, includeWatermark);
+    }
+
+    function updateBatchPillUI() {
+      const pill = document.getElementById('batchFillPill');
+      const txt = document.getElementById('batchFillText');
+      if (!pill || !txt) return;
+      const slots = Array.isArray(state.photoSlots) ? state.photoSlots : [];
+      if (slots.length > 0) {
+        const label = slots.map(i => CIRCLED[i]).join('');
+        txt.textContent = `⚡ 批量传 ${slots.length} 张照片（填入 ${label}）`;
+        pill.style.display = 'inline-flex';
+      } else {
+        pill.style.display = 'none';
+      }
+    }
+
+    async function backfillPhotoSlotsIfNeeded() {
+      if (state.photoSlots !== null || !state.hasWork) return;
+      const src = state.croppedRefDataUrl || state.baseMasterDataUrl;
+      if (!src || !src.startsWith('data:image/')) return;
+      try {
+        const { res, data } = await fetchJsonWithTimeout(`${API_BASE}/api/detect-slots`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+          body: JSON.stringify({ image: src })
+        }, 15000);
+        if (res.ok && data && data.ok && Array.isArray(data.slots)) {
+          state.photoSlots = data.slots;
+          updateBatchPillUI();
+          renderInteractiveNineGrid();
+          saveWorkspaceToIDB();
+        }
+      } catch (e) {}
+    }
+
+    function renderInteractiveNineGrid() {
+      if (!state.hasWork) return;
+      updateBatchPillUI();
+      const grid = document.getElementById('grid9');
+      grid.innerHTML = '';
+      const slotSet = new Set(Array.isArray(state.photoSlots) ? state.photoSlots : []);
+
+      for (let idx = 0; idx < 9; idx++) {
+        const hasPhoto = Boolean(state.userTilePhotos[idx]);
+        const isDetectedSlot = slotSet.has(idx);
+        const cell = document.createElement('div');
+        cell.className = 'cell' + (hasPhoto ? ' has-photo' : '') + (state.selectedTile === idx ? ' selected' : '');
+        const tileCv = renderTileCanvas(idx, true);
+        cell.appendChild(tileCv);
+
+        const num = document.createElement('span');
+        num.className = 'cell-badge';
+        num.textContent = CIRCLED[idx];
+        cell.appendChild(num);
+
+        if (!hasPhoto && isDetectedSlot) {
+          const hintTag = document.createElement('span');
+          hintTag.className = 'cell-photo-hint';
+          hintTag.textContent = '📷 点此换照片';
+          cell.appendChild(hintTag);
+        }
+
+        if (hasPhoto) {
+          // Top-right 1-tap restore button
+          const undoBtn = document.createElement('button');
+          undoBtn.className = 'cell-undo-btn';
+          undoBtn.textContent = '原图';
+          undoBtn.onclick = e => {
+            e.stopPropagation();
+            state.userTilePhotos[idx] = null;
+            updateAdjustBoxUI();
+            renderInteractiveNineGrid();
+            saveWorkspaceToIDB();
+            showToast(`第 ${CIRCLED[idx]} 格已恢复原图`);
+          };
+          cell.appendChild(undoBtn);
+
+          // Bottom-right 1-tap re-pick photo button
+          const repickBtn = document.createElement('button');
+          repickBtn.className = 'cell-reselect-btn';
+          repickBtn.textContent = '换图';
+          repickBtn.onclick = e => {
+            e.stopPropagation();
+            openAlbumForTile(idx);
+          };
+          cell.appendChild(repickBtn);
+
+          // Direct 1-finger drag + 2-finger pinch-to-zoom right on the photo tile!
+          attachPhotoTileGestures(cell, tileCv, idx);
+        } else {
+          // Tapping ANY non-photo tile IMMEDIATELY opens the phone photo album in 1 tap!
+          cell.onclick = () => openAlbumForTile(idx);
+        }
+
+        grid.appendChild(cell);
+      }
+    }
+
+    function selectPhotoTileInPlace(idx) {
+      state.selectedTile = idx;
+      const cells = document.querySelectorAll('#grid9 .cell');
+      cells.forEach((c, i) => c.classList.toggle('selected', i === idx));
+      updateAdjustBoxUI();
+    }
+
+    function applyPhotoGestureTransform(u, cellWidth, targetZoom, dxScreen, dyScreen) {
+      if (!u || !u.img) return;
+      const im = u.img;
+      const fit = Math.max(900 / im.width, 900 / im.height);
+      const oldZoom = u.zoom || 1;
+      const oldMaxX = Math.max(0, (im.width * fit * oldZoom - 900) / 2);
+      const oldMaxY = Math.max(0, (im.height * fit * oldZoom - 900) / 2);
+      const curPxX = ((u.panX || 0) / 100) * oldMaxX;
+      const curPxY = ((u.panY || 0) / 100) * oldMaxY;
+
+      const newZoom = Math.max(1, Math.min(3, targetZoom));
+      const newMaxX = Math.max(0, (im.width * fit * newZoom - 900) / 2);
+      const newMaxY = Math.max(0, (im.height * fit * newZoom - 900) / 2);
+      const ratio = 900 / Math.max(40, cellWidth);
+      const nextPxX = curPxX + dxScreen * ratio;
+      const nextPxY = curPxY + dyScreen * ratio;
+
+      u.zoom = newZoom;
+      u.panX = newMaxX > 0.5 ? Math.max(-100, Math.min(100, (nextPxX / newMaxX) * 100)) : 0;
+      u.panY = newMaxY > 0.5 ? Math.max(-100, Math.min(100, (nextPxY / newMaxY) * 100)) : 0;
+    }
+
+    function scheduleWorkspaceSave() {
+      clearTimeout(saveAdjustTimer);
+      saveAdjustTimer = setTimeout(() => saveWorkspaceToIDB(), 280);
+    }
+
+    function isBtnTarget(t) {
+      let cur = t;
+      while (cur && cur !== document.body) {
+        if (cur.tagName === 'BUTTON') return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    }
+
+    function attachPhotoTileGestures(cell, tileCv, idx) {
+      let mode = 'idle'; // 'drag' | 'pinch'
+      let lastX = 0, lastY = 0;
+      let startDist = 0, startZoom = 1, lastMidX = 0, lastMidY = 0;
+
+      // Mobile 1-finger drag + 2-finger pinch-to-zoom
+      cell.addEventListener('touchstart', e => {
+        if (isBtnTarget(e.target)) return;
+        const u = state.userTilePhotos[idx];
+        if (!u) return;
+        selectPhotoTileInPlace(idx);
+
+        if (e.touches.length === 1) {
+          mode = 'drag';
+          lastX = e.touches[0].clientX;
+          lastY = e.touches[0].clientY;
+        } else if (e.touches.length >= 2) {
+          e.preventDefault();
+          mode = 'pinch';
+          const t0 = e.touches[0], t1 = e.touches[1];
+          startDist = Math.max(10, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
+          startZoom = u.zoom || 1;
+          lastMidX = (t0.clientX + t1.clientX) / 2;
+          lastMidY = (t0.clientY + t1.clientY) / 2;
+        }
+      }, { passive: false });
+
+      cell.addEventListener('touchmove', e => {
+        if (mode === 'idle') return;
+        const u = state.userTilePhotos[idx];
+        if (!u) return;
+        e.preventDefault();
+        const w = cell.clientWidth || 120;
+
+        if (e.touches.length >= 2) {
+          const t0 = e.touches[0], t1 = e.touches[1];
+          const dist = Math.max(10, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
+          const midX = (t0.clientX + t1.clientX) / 2;
+          const midY = (t0.clientY + t1.clientY) / 2;
+          if (mode !== 'pinch') {
+            mode = 'pinch';
+            startDist = dist;
+            startZoom = u.zoom || 1;
+            lastMidX = midX;
+            lastMidY = midY;
+          }
+          const targetZoom = startZoom * (dist / startDist);
+          applyPhotoGestureTransform(u, w, targetZoom, midX - lastMidX, midY - lastMidY);
+          lastMidX = midX;
+          lastMidY = midY;
+        } else if (e.touches.length === 1 && mode === 'drag') {
+          const x = e.touches[0].clientX;
+          const y = e.touches[0].clientY;
+          applyPhotoGestureTransform(u, w, u.zoom || 1, x - lastX, y - lastY);
+          lastX = x;
+          lastY = y;
+        }
+
+        paintTileToCanvas(tileCv, idx, true);
+        updateAdjustBoxUI();
+      }, { passive: false });
+
+      const onTouchEnd = e => {
+        if (mode === 'idle') return;
+        if (e.touches && e.touches.length === 1) {
+          mode = 'drag';
+          lastX = e.touches[0].clientX;
+          lastY = e.touches[0].clientY;
+        } else if (!e.touches || e.touches.length === 0) {
+          mode = 'idle';
+          scheduleWorkspaceSave();
+        }
+      };
+      cell.addEventListener('touchend', onTouchEnd);
+      cell.addEventListener('touchcancel', onTouchEnd);
+
+      // Desktop mouse drag + wheel zoom support
+      cell.addEventListener('mousedown', e => {
+        if (e.button !== 0 || isBtnTarget(e.target)) return;
+        const u = state.userTilePhotos[idx];
+        if (!u) return;
+        e.preventDefault();
+        selectPhotoTileInPlace(idx);
+        let mx = e.clientX, my = e.clientY;
+        const onMove = ev => {
+          applyPhotoGestureTransform(u, cell.clientWidth || 120, u.zoom || 1, ev.clientX - mx, ev.clientY - my);
+          mx = ev.clientX; my = ev.clientY;
+          paintTileToCanvas(tileCv, idx, true);
+          updateAdjustBoxUI();
+        };
+        const onUp = () => {
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+          scheduleWorkspaceSave();
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+      });
+
+      cell.addEventListener('wheel', e => {
+        const u = state.userTilePhotos[idx];
+        if (!u) return;
+        e.preventDefault();
+        selectPhotoTileInPlace(idx);
+        const factor = e.deltaY < 0 ? 1.08 : 0.92;
+        applyPhotoGestureTransform(u, cell.clientWidth || 120, (u.zoom || 1) * factor, 0, 0);
+        paintTileToCanvas(tileCv, idx, true);
+        updateAdjustBoxUI();
+        scheduleWorkspaceSave();
+      }, { passive: false });
+    }
+
+    function openAlbumForTile(idx) {
+      state.selectedTile = idx;
+      state.pendingPickerTile = idx;
+      document.getElementById('singleTileFileInput').click();
+    }
+
+    function updateAdjustBoxUI() {
+      const box = document.getElementById('photoAdjustBox');
+      const uPhoto = state.userTilePhotos[state.selectedTile];
+      if (!state.hasWork || !uPhoto) {
+        box.style.display = 'none';
+        return;
+      }
+      box.style.display = 'block';
+      const pct = Math.round((uPhoto.zoom || 1) * 100);
+      document.getElementById('adjustTileLabel').textContent = `👆 第 ${CIRCLED[state.selectedTile]} 格：单指按住拖位置 · 双指捏合缩放`;
+      document.getElementById('photoZoom').value = pct;
+      const zv = document.getElementById('photoZoomVal');
+      if (zv) zv.textContent = pct + '%';
+    }
+
+    // Compress user photo to max 1080px JPEG so IndexedDB persistence is fast & lightweight
+    function normalizePhotoDataUrl(img) {
+      const maxDim = 1080;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(img.width * scale);
+      cv.height = Math.round(img.height * scale);
+      const ctx = cv.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      return cv.toDataURL('image/jpeg', 0.92);
+    }
+
+    function handleSwapTilePhoto(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const targetIdx = state.pendingPickerTile;
+      const fr = new FileReader();
+      fr.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const cleanUrl = normalizePhotoDataUrl(img);
+          state.userTilePhotos[targetIdx] = { img, dataUrl: cleanUrl, zoom: 1, panX: 0, panY: 0 };
+          state.selectedTile = targetIdx;
+          updateAdjustBoxUI();
+          renderInteractiveNineGrid();
+          saveWorkspaceToIDB();
+          showToast(`📸 已填入第 ${CIRCLED[targetIdx]} 格！可直接用手指拖动或双指放大缩小`);
+        };
+        img.src = e.target.result;
+      };
+      fr.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function handleBatchFillDetected(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+      const slots = (Array.isArray(state.photoSlots) && state.photoSlots.length > 0)
+        ? state.photoSlots
+        : [0, 1, 2, 3, 4, 5, 6, 7, 8];
+      const count = Math.min(files.length, slots.length);
+      let done = 0;
+
+      for (let i = 0; i < count; i++) {
+        const slotIdx = slots[i];
+        const fr = new FileReader();
+        fr.onload = e => {
+          const im = new Image();
+          im.onload = () => {
+            const cleanUrl = normalizePhotoDataUrl(im);
+            state.userTilePhotos[slotIdx] = { img: im, dataUrl: cleanUrl, zoom: 1, panX: 0, panY: 0 };
+            done++;
+            if (done === count) {
+              state.selectedTile = slots[0];
+              updateAdjustBoxUI();
+              renderInteractiveNineGrid();
+              saveWorkspaceToIDB();
+              showToast(`🎉 已一次性将 ${count} 张照片精准填入 ${slots.slice(0, count).map(s => CIRCLED[s]).join(' ')}！`);
+            }
+          };
+          im.src = e.target.result;
+        };
+        fr.readAsDataURL(files[i]);
+      }
+      event.target.value = '';
+    }
+
+    let saveAdjustTimer = null;
+    function updateSelectedPhotoZoomFromSlider() {
+      const idx = state.selectedTile;
+      const u = state.userTilePhotos[idx];
+      if (!u) return;
+      const targetZoom = Number(document.getElementById('photoZoom').value) / 100;
+      const cells = document.querySelectorAll('#grid9 .cell');
+      const cellEl = cells[idx];
+      const cv = cellEl ? cellEl.querySelector('canvas') : null;
+      applyPhotoGestureTransform(u, (cellEl && cellEl.clientWidth) || 120, targetZoom, 0, 0);
+      if (cv) paintTileToCanvas(cv, idx, true);
+      else renderInteractiveNineGrid();
+      updateAdjustBoxUI();
+      scheduleWorkspaceSave();
+    }
+
+    function resetSelectedPhotoTransform() {
+      const idx = state.selectedTile;
+      const u = state.userTilePhotos[idx];
+      if (!u) return;
+      u.zoom = 1;
+      u.panX = 0;
+      u.panY = 0;
+      const cells = document.querySelectorAll('#grid9 .cell');
+      const cv = cells[idx] ? cells[idx].querySelector('canvas') : null;
+      if (cv) paintTileToCanvas(cv, idx, true);
+      else renderInteractiveNineGrid();
+      updateAdjustBoxUI();
+      scheduleWorkspaceSave();
+      showToast(`已重置第 ${CIRCLED[idx]} 格照片位置与大小`);
+    }
+
+    // ================= SCREENSHOT SQUARE CROPPER & AI CLONE =================
+    function openScreenshotCropper(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const fr = new FileReader();
+      fr.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          state.rawUploadImg = img;
+          state.cropPanX = 0;
+          state.cropPanY = 0;
+          document.getElementById('cropZoomRange').value = img.height > img.width * 1.4 ? 118 : 100;
+          openModal('cropModal');
+          drawCropper();
+        };
+        img.src = e.target.result;
+      };
+      fr.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function initCropperDrag() {
+      const stage = document.getElementById('cropStage');
+      const rangeEl = document.getElementById('cropZoomRange');
+      let mode = 'idle';
+      let lx = 0, ly = 0;
+      let startDist = 0, startZoom = 100, lastMidX = 0, lastMidY = 0;
+
+      // Mobile 1-finger drag + 2-finger pinch-to-zoom on Step 1 cropper too!
+      stage.addEventListener('touchstart', e => {
+        if (e.touches.length === 1) {
+          mode = 'drag';
+          lx = e.touches[0].clientX;
+          ly = e.touches[0].clientY;
+        } else if (e.touches.length >= 2) {
+          e.preventDefault();
+          mode = 'pinch';
+          const t0 = e.touches[0], t1 = e.touches[1];
+          startDist = Math.max(10, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
+          startZoom = Number(rangeEl.value) || 100;
+          lastMidX = (t0.clientX + t1.clientX) / 2;
+          lastMidY = (t0.clientY + t1.clientY) / 2;
+        }
+      }, { passive: false });
+
+      stage.addEventListener('touchmove', e => {
+        if (mode === 'idle') return;
+        e.preventDefault();
+        const scale = 720 / (stage.clientWidth || 300);
+        if (e.touches.length >= 2) {
+          const t0 = e.touches[0], t1 = e.touches[1];
+          const dist = Math.max(10, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY));
+          const midX = (t0.clientX + t1.clientX) / 2;
+          const midY = (t0.clientY + t1.clientY) / 2;
+          if (mode !== 'pinch') {
+            mode = 'pinch'; startDist = dist; startZoom = Number(rangeEl.value) || 100;
+            lastMidX = midX; lastMidY = midY;
+          }
+          rangeEl.value = Math.max(100, Math.min(320, Math.round(startZoom * (dist / startDist))));
+          state.cropPanX += (midX - lastMidX) * scale;
+          state.cropPanY += (midY - lastMidY) * scale;
+          lastMidX = midX; lastMidY = midY;
+        } else if (e.touches.length === 1 && mode === 'drag') {
+          state.cropPanX += (e.touches[0].clientX - lx) * scale;
+          state.cropPanY += (e.touches[0].clientY - ly) * scale;
+          lx = e.touches[0].clientX;
+          ly = e.touches[0].clientY;
+        }
+        drawCropper();
+      }, { passive: false });
+
+      stage.addEventListener('touchend', e => {
+        if (e.touches && e.touches.length === 1) {
+          mode = 'drag'; lx = e.touches[0].clientX; ly = e.touches[0].clientY;
+        } else if (!e.touches || e.touches.length === 0) {
+          mode = 'idle';
+        }
+      });
+
+      // Desktop mouse drag on Step 1 cropper
+      stage.addEventListener('mousedown', e => {
+        if (e.button !== 0) return;
+        let mx = e.clientX, my = e.clientY;
+        const onMove = ev => {
+          const scale = 720 / (stage.clientWidth || 300);
+          state.cropPanX += (ev.clientX - mx) * scale;
+          state.cropPanY += (ev.clientY - my) * scale;
+          mx = ev.clientX; my = ev.clientY;
+          drawCropper();
+        };
+        const onUp = () => {
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+      });
+    }
+
+    function drawCropper() {
+      const img = state.rawUploadImg;
+      if (!img) return;
+      const cv = document.getElementById('cropCanvas');
+      const ctx = cv.getContext('2d');
+      const zoom = Number(document.getElementById('cropZoomRange').value) / 100;
+      document.getElementById('cropZoomLabel').textContent = Math.round(zoom * 100) + '%';
+
+      const baseScale = 720 / img.width;
+      const dw = img.width * baseScale * zoom;
+      const dh = img.height * baseScale * zoom;
+      const dx = (720 - dw) / 2 + state.cropPanX;
+      const dy = (720 - dh) / 2 + state.cropPanY;
+
+      ctx.fillStyle = '#08080c';
+      ctx.fillRect(0, 0, 720, 720);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, dx, dy, dw, dh);
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(245, 185, 66, 0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([8, 6]);
+      [240, 480].forEach(p => {
+        ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, 720); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(720, p); ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    function confirmCropSelection() {
+      const img = state.rawUploadImg;
+      if (!img) return;
+      const out = document.createElement('canvas');
+      out.width = 1024; out.height = 1024;
+      const octx = out.getContext('2d');
+      const zoom = Number(document.getElementById('cropZoomRange').value) / 100;
+      const factor = 1024 / 720;
+      const baseScale = 1024 / img.width;
+      const dw = img.width * baseScale * zoom;
+      const dh = img.height * baseScale * zoom;
+      const dx = (1024 - dw) / 2 + state.cropPanX * factor;
+      const dy = (1024 - dh) / 2 + state.cropPanY * factor;
+
+      octx.fillStyle = '#000';
+      octx.fillRect(0, 0, 1024, 1024);
+      octx.imageSmoothingQuality = 'high';
+      octx.drawImage(img, dx, dy, dw, dh);
+
+      state.croppedRefDataUrl = out.toDataURL('image/jpeg', 0.88);
+      document.getElementById('croppedThumbImg').src = state.croppedRefDataUrl;
+      document.getElementById('cloneEmptyPrompt').style.display = 'none';
+      document.getElementById('cloneLoadedPrompt').style.display = 'flex';
+      closeModal('cropModal');
+      saveWorkspaceToIDB();
+      showToast('✅ 九宫格区域已选好！点下方按钮开始去水印复刻');
+    }
+
+    function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+    function getEffectiveFreeCredits() {
+      if (isLocalFreeUsed() || state.hasWork) return 0;
+      return state.freeCredits;
+    }
+
+    function requestStartAiClone() {
+      if (state.busy) return;
+      if (!state.croppedRefDataUrl) {
+        showToast('请先点击上传一张想复刻的九宫格截图');
+        document.getElementById('refScreenshotInput').click();
+        return;
+      }
+
+      const isCard = state.mode === 'card' && state.credits > 0;
+      const avail = isCard ? state.credits : getEffectiveFreeCredits();
+      if (avail <= 0) {
+        openCardModal(true, false);
+        return;
+      }
+
+      // Open 2nd-step confirmation popup to prevent accidental taps!
+      document.getElementById('confirmThumbImg').src = state.croppedRefDataUrl;
+      document.getElementById('confirmCloneDesc').innerHTML = isCard
+        ? `本次将消耗 <b>1 次卡密额度</b>（当前剩余 <b>${state.credits}</b> 次），进行 2K 超清无痕去水印复刻（约 50～60 秒）`
+        : `本次将使用您唯一的 <b>1 次免费预览名额</b>，进行 2K 超清去水印复刻（约 50～60 秒）`;
+      document.getElementById('confirmReplaceWarn').style.display = state.hasWork ? 'block' : 'none';
+      openModal('confirmCloneModal');
+    }
+
+    function confirmAndRunAiClone() {
+      closeModal('confirmCloneModal');
+      startAiClone();
+    }
+
+    async function startAiClone() {
+      if (state.busy) return;
+      if (!state.croppedRefDataUrl) {
+        showToast('请先点击上传一张想复刻的九宫格截图');
+        document.getElementById('refScreenshotInput').click();
+        return;
+      }
+
+      const isCard = state.mode === 'card' && state.credits > 0;
+      const avail = isCard ? state.credits : getEffectiveFreeCredits();
+      if (avail <= 0) {
+        openCardModal(true, false);
+        return;
+      }
+
+      // Record the request locally BEFORE uploading, so leaving the page at any moment can be recovered
+      const ref = {
+        reqId: 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+        taskId: '',
+        t0: Date.now()
+      };
+      writePending(ref);
+
+      state.pollToken = (state.pollToken || 0) + 1;
+      state.busy = true;
+      document.getElementById('cloneSubmitBtn').disabled = true;
+      const loadingBox = document.getElementById('cloneLoadingBox');
+      const titleEl = document.getElementById('cloneLoadingTitle');
+      const subEl = document.getElementById('cloneLoadingSub');
+      const fill = document.getElementById('cloneProgress');
+      loadingBox.classList.add('active');
+      fill.style.width = '8%';
+      titleEl.textContent = '正在上传图片…';
+      subEl.innerHTML = '上传只需 1～2 秒，<b>请稍等提交成功再离开</b>';
+
+      let subRes, subData;
+      try {
+        const r = await fetchJsonWithTimeout(`${API_BASE}/api/submit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+          body: JSON.stringify({
+            image: state.croppedRefDataUrl,
+            code: state.mode === 'card' ? state.cardCode : '',
+            reqId: ref.reqId,
+            did: DEVICE_ID
+          })
+        }, 45000);
+        subRes = r.res;
+        subData = r.data;
+      } catch (err) {
+        // Upload response lost (left the page / network blip) -> the server may still have it, keep checking by reqId
+        startPolling(ref, true);
+        return;
+      }
+
+      if (!subRes.ok || !subData || !subData.ok) {
+        clearPending();
+        state.pollToken = (state.pollToken || 0) + 1;
+        if (subData && subData.needCard) {
+          state.freeCredits = 0;
+          updateQuotaUI();
+          openCardModal(true);
+        }
+        loadingBox.classList.remove('active');
+        state.busy = false;
+        document.getElementById('cloneSubmitBtn').disabled = false;
+        resetLoadingSub();
+        showToast('❌ ' + ((subData && subData.error) || '提交复刻失败'));
+        return;
+      }
+
+      if (subData.taskId) ref.taskId = String(subData.taskId);
+      writePending(ref);
+      markLocalFreeUsed();
+      if (typeof subData.credits === 'number') {
+        if (subData.mode === 'card') state.credits = subData.credits;
+        else state.freeCredits = subData.credits;
+        updateQuotaUI();
+      }
+      subEl.innerHTML = '✅ <b>已提交成功</b>，预计约 50～60 秒出图<br/><span style="color:#ffd984;">现在可以放心切出去回消息，回来会自动显示成图</span>';
+      startPolling(ref, false);
+    }
+
+    function resetLoadingSub() {
+      document.getElementById('cloneLoadingSub').innerHTML = `2K 超清重绘预计需 <b>约 50～60 秒</b>，请稍候<br/><span style="color:#ffd984;">💡 中途返回或切后台也没关系，重新打开会自动接上并找回成图</span>`;
+    }
+
+    // Starts (or restarts) the polling loop; any older loop stops itself automatically
+    function startPolling(ref, immediateFirst) {
+      state.pollToken = (state.pollToken || 0) + 1;
+      const token = state.pollToken;
+      state.busy = true;
+      state.lastPollBeat = Date.now();
+      document.getElementById('cloneSubmitBtn').disabled = true;
+      document.getElementById('cloneLoadingBox').classList.add('active');
+      pollTaskToCompletion({ reqId: ref.reqId || '', taskId: ref.taskId || '', t0: ref.t0 || Date.now() }, token, immediateFirst);
+    }
+
+    async function downloadAsDataUrl(fullUrl) {
+      let lastErr;
+      for (let i = 0; i < 4; i++) {
+        try {
+          const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          const timer = ctrl ? setTimeout(() => ctrl.abort(), 30000) : null;
+          const r = await fetch(fullUrl, ctrl ? { signal: ctrl.signal } : {});
+          if (timer) clearTimeout(timer);
+          if (!r.ok) throw new Error('下载成图失败');
+          const blob = await r.blob();
+          return await new Promise((res, rej) => {
+            const fr = new FileReader();
+            fr.onload = () => res(fr.result);
+            fr.onerror = rej;
+            fr.readAsDataURL(blob);
+          });
+        } catch (e) {
+          lastErr = e;
+          await sleep(1500);
+        }
+      }
+      throw lastErr || new Error('下载成图失败');
+    }
+
+    async function pollTaskToCompletion(ref, token, immediateFirst = false) {
+      const loadingBox = document.getElementById('cloneLoadingBox');
+      const titleEl = document.getElementById('cloneLoadingTitle');
+      const subEl = document.getElementById('cloneLoadingSub');
+      const fill = document.getElementById('cloneProgress');
+      const alive = () => token === state.pollToken;
+      let netErrCount = 0;
+      let firstLoop = true;
+
+      try {
+        while (alive()) {
+          if (!(firstLoop && immediateFirst)) await sleep(2500);
+          firstLoop = false;
+          if (!alive()) return;
+          state.lastPollBeat = Date.now();
+
+          const sec = Math.max(1, Math.round((Date.now() - ref.t0) / 1000));
+          if (sec > 195) {
+            clearPending();
+            await refreshQuota(state.cardCode, true);
+            throw new Error('生成超时已自动停止（若未出图次数会自动退回），请重新点击生成');
+          }
+          const pct = Math.min(95, Math.round((sec / 58) * 85) + 10);
+          fill.style.width = pct + '%';
+          if (!ref.taskId && sec < 8) {
+            titleEl.textContent = `正在提交任务… (${sec}s)`;
+          } else if (sec < 22) {
+            titleEl.textContent = `正在无痕擦除原图水印并修复底纹… (${sec}s)`;
+          } else if (sec <= 72) {
+            titleEl.textContent = `正在渲染 2K 超清画面并切分九宫格… (${sec}s)`;
+          } else {
+            titleEl.textContent = `高峰期通道正在全力渲染收尾中… (${sec}s)`;
+            subEl.innerHTML = '高峰期可能多等十几秒，您也可先返回忙别的，重新打开会自动出来成图';
+          }
+
+          const qs = ref.taskId
+            ? `taskId=${encodeURIComponent(ref.taskId)}&reqId=${encodeURIComponent(ref.reqId)}`
+            : `reqId=${encodeURIComponent(ref.reqId)}`;
+          let stData;
+          try {
+            const r = await fetchJsonWithTimeout(`${API_BASE}/api/status?${qs}&did=${encodeURIComponent(DEVICE_ID)}&code=${encodeURIComponent(state.cardCode)}&t=${Date.now()}`, {}, 12000);
+            stData = r.data;
+            netErrCount = 0;
+          } catch (netErr) {
+            netErrCount++;
+            if (netErrCount <= 12) continue;
+            throw new Error('NET');
+          }
+          if (!alive()) return;
+          if (!stData) continue;
+
+          if (stData.taskId && !ref.taskId) {
+            ref.taskId = String(stData.taskId);
+            writePending(ref);
+          }
+
+          if (stData.state === 'unknown') {
+            if (Date.now() - ref.t0 > 25000) {
+              clearPending();
+              throw new Error('上次提交没有成功送达（未扣除次数），请重新点击生成');
+            }
+            continue;
+          }
+
+          // Not final yet (or a transient 502) -> keep polling, never drop the pending record
+          if (stData.done !== true) continue;
+
+          if (!stData.ok) {
+            clearPending();
+            await refreshQuota(state.cardCode, true);
+            throw new Error(stData.error || '复刻失败（本次未扣除次数）');
+          }
+
+          fill.style.width = '100%';
+          titleEl.textContent = '✅ 已出图，正在加载高清大图…';
+          const fullUrl = stData.mediaUrl.startsWith('http') ? stData.mediaUrl : `${API_BASE}${stData.mediaUrl}`;
+          let dataUrl;
+          try {
+            dataUrl = await downloadAsDataUrl(fullUrl);
+          } catch (e) {
+            throw new Error('NET');
+          }
+          if (!alive()) return;
+
+          const paidByCard = stData.mode === 'card';
+          markLocalFreeUsed();
+          if (typeof stData.credits === 'number') {
+            if (paidByCard) state.credits = stData.credits;
+            else state.freeCredits = stData.credits;
+          }
+
+          const img = await loadImageAsync(dataUrl);
+          state.baseMasterDataUrl = dataUrl;
+          state.currentWorkUnlocked = paidByCard;
+          state.photoSlots = Array.isArray(stData.photoSlots) ? stData.photoSlots : null;
+          state.userTilePhotos = Array(9).fill(null);
+          state.hasWork = true;
+          state.workTs = Date.now();
+
+          document.getElementById('step2Card').style.display = 'block';
+          document.getElementById('previewTagLabel').textContent = '✅ 2K 复刻完成（已自动存档）';
+          updateQuotaUI();
+          updateBatchPillUI();
+          updateAdjustBoxUI();
+          sliceFull3x3Image(img);
+          await saveWorkspaceToIDB();
+          if (state.photoSlots === null) backfillPhotoSlotsIfNeeded();
+          // Only drop the pending record after the image is safely saved on the phone
+          clearPending();
+
+          setTimeout(() => {
+            document.getElementById('step2Card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 120);
+
+          showToast(paidByCard
+            ? '🎉 2K 无水印复刻完成！点任意格子可直接换照片'
+            : '🎉 2K 预览已生成并自动存档！获取卡密后可随时去水印保存');
+          break;
+        }
+      } catch (err) {
+        if (alive()) {
+          showToast(err && err.message === 'NET'
+            ? '💡 网络不稳定，图还在后台生成，重新打开页面会自动找回'
+            : '❌ ' + ((err && err.message) || '复刻失败'));
+        }
+      } finally {
+        if (alive()) {
+          loadingBox.classList.remove('active');
+          state.busy = false;
+          document.getElementById('cloneSubmitBtn').disabled = false;
+          resetLoadingSub();
+        }
+      }
+    }
+
+    // ================= QUOTA, 24H CLOUD RECOVERY, CARD UNLOCK & SAVE =================
+    async function recoverFromCloudWork(lastWork) {
+      if (!lastWork || !lastWork.mediaUrl) return;
+      try {
+        const fullUrl = lastWork.mediaUrl.startsWith('http') ? lastWork.mediaUrl : `${API_BASE}${lastWork.mediaUrl}`;
+        const dataUrl = await downloadAsDataUrl(fullUrl);
+        const img = await loadImageAsync(dataUrl);
+        state.baseMasterDataUrl = dataUrl;
+        state.currentWorkUnlocked = Boolean(lastWork.paidByCard);
+        state.photoSlots = Array.isArray(lastWork.photoSlots) ? lastWork.photoSlots : null;
+        state.userTilePhotos = Array(9).fill(null);
+        state.hasWork = true;
+        markLocalFreeUsed();
+        state.workTs = lastWork.ts || Date.now();
+        document.getElementById('step2Card').style.display = 'block';
+        document.getElementById('previewTagLabel').textContent = '✅ 已自动找回您刚生成的九宫格';
+        updateQuotaUI();
+        updateBatchPillUI();
+        updateAdjustBoxUI();
+        sliceFull3x3Image(img);
+        await saveWorkspaceToIDB();
+        if (state.photoSlots === null) backfillPhotoSlotsIfNeeded();
+        showToast('✅ 已自动找回您刚生成的九宫格');
+      } catch (e) {}
+    }
+
+    async function refreshQuota(code, silent = false) {
+      const hint = document.getElementById('cardHint');
+      const btn = document.getElementById('bindCardBtn');
+      if (!silent) {
+        state.verifyingCard = true;
+        if (btn) { btn.disabled = true; btn.textContent = '验证中…'; }
+        if (hint) { hint.className = 'hint'; hint.style.color = '#ffd984'; hint.textContent = '⏳ 正在联网验证卡密，请稍候…'; }
+      }
+
+      try {
+        const q = (code ? `?code=${encodeURIComponent(code)}&` : '?') + `did=${encodeURIComponent(DEVICE_ID)}&t=${Date.now()}`;
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 9000) : null;
+        const res = await fetch(`${API_BASE}/api/check-code${q}`, ctrl ? { signal: ctrl.signal } : {});
+        if (timer) clearTimeout(timer);
+        const data = await res.json();
+
+        state.freeCredits = typeof data.freeCredits === 'number' ? data.freeCredits : 0;
+        if (isLocalFreeUsed()) state.freeCredits = 0;
+        state.dailyExhausted = Boolean(data.dailyExhausted);
+
+        // Only run background cloud recovery during silent page init (never block interactive card unlock!)
+        if (silent) {
+          const localPending = readPending();
+          const act = data.activeTask;
+          if (!localPending && act && (act.taskId || act.reqId)) {
+            // Page was reopened in a fresh window (local record lost) -> take over the server-side task
+            const ref = { reqId: act.reqId || '', taskId: act.taskId || '', t0: act.t0 || Date.now() };
+            writePending(ref);
+            if (!state.busy) startPolling(ref, true);
+          } else if (!localPending && !state.busy && data.lastWork &&
+                     (!state.hasWork || (data.lastWork.ts || 0) > (state.workTs || 0) + 3000)) {
+            // A newer finished image exists on the server than what this phone has -> fetch it!
+            await recoverFromCloudWork(data.lastWork);
+          }
+        }
+
+        if (code && data.ok && data.mode === 'card') {
+          state.mode = 'card';
+          state.cardCode = code;
+          state.credits = data.credits;
+          localStorage.setItem('pyq_card_code', code);
+          updateQuotaUI();
+          renderInteractiveNineGrid();
+          if (!silent) {
+            const hasUnpaidPreview = state.hasWork && !state.currentWorkUnlocked;
+            if (hint) {
+              hint.style.color = '';
+              hint.className = 'hint ok';
+              hint.textContent = (state.pendingExportAfterCard && state.hasWork)
+                ? `🎉 卡密验证成功（剩余 ${data.credits} 次）！正在为您解锁无水印保存窗口…`
+                : hasUnpaidPreview
+                  ? `🎉 卡密已绑定（剩余 ${data.credits} 次）！点下方绿色「保存」按钮即可解锁本套无水印切图`
+                  : `🎉 卡密验证成功！剩余可用 ${data.credits} 次`;
+            }
+            showToast(hasUnpaidPreview && !state.pendingExportAfterCard
+              ? `🎉 卡密已绑定（剩余 ${data.credits} 次）！点绿色「保存」按钮即可解锁本套无水印切图`
+              : `🎉 解锁成功！剩余可用 ${data.credits} 次`);
+            const shouldAutoExport = state.pendingExportAfterCard && state.hasWork;
+            state.pendingExportAfterCard = false;
+            setTimeout(() => {
+              closeModal('cardModal');
+              if (shouldAutoExport) {
+                handleExportNineGrid();
+              }
+            }, 450);
+          }
+          return;
+        }
+
+        if (code && !silent) {
+          if (hint) {
+            hint.style.color = '';
+            hint.className = 'hint err';
+            hint.textContent = '❌ ' + (data.error || '卡密无效或次数已用完，请核对或添加客服 V：jwvx456');
+          }
+          showToast('❌ ' + (data.error || '卡密无效或次数已用完'));
+          return;
+        }
+
+        if (code && !data.ok) {
+          state.cardCode = '';
+          localStorage.removeItem('pyq_card_code');
+        }
+        state.mode = 'free';
+        state.credits = state.freeCredits;
+        updateQuotaUI();
+        renderInteractiveNineGrid();
+      } catch (e) {
+        if (!silent) {
+          const msg = (e && e.name === 'AbortError')
+            ? '❌ 验证请求超时，请检查手机网络后再点一次「立即解锁」'
+            : '❌ 网络连接失败，请刷新页面后再点「立即解锁」';
+          if (hint) {
+            hint.style.color = '';
+            hint.className = 'hint err';
+            hint.textContent = msg;
+          }
+          showToast(msg);
+        }
+      } finally {
+        if (!silent) {
+          state.verifyingCard = false;
+          if (btn) { btn.disabled = false; btn.textContent = '立即解锁'; }
+        }
+      }
+    }
+
+    function updateActiveCardModalBar() {
+      const bar = document.getElementById('activeCardBar');
+      const txt = document.getElementById('activeCardText');
+      if (!bar || !txt) return;
+      if (state.mode === 'card' && state.cardCode && state.credits > 0) {
+        txt.textContent = `✅ 当前已绑卡密：${state.cardCode}（剩余 ${state.credits} 次）`;
+        bar.style.display = 'flex';
+      } else {
+        bar.style.display = 'none';
+      }
+    }
+
+    function updateQuotaUI() {
+      const pill = document.getElementById('creditPill');
+      const cloneBtn = document.getElementById('cloneSubmitBtn');
+      const effFree = getEffectiveFreeCredits();
+      updateActiveCardModalBar();
+
+      if (state.mode === 'card' && state.credits > 0) {
+        pill.classList.add('unlocked');
+        pill.innerHTML = `<span>✨ 剩余 ${state.credits} 次</span>`;
+        cloneBtn.textContent = `✨ 开始 2K 超清去水印复刻（约 50～60 秒）`;
+      } else if (state.currentWorkUnlocked) {
+        pill.classList.add('unlocked');
+        pill.innerHTML = `<span>✅ 本套已解锁 · 续费点此</span>`;
+        cloneBtn.textContent = `🎟️ 次数已用完 · 输入新卡密继续复刻新图`;
+      } else if (effFree > 0) {
+        pill.classList.remove('unlocked');
+        pill.innerHTML = `<span>🎁 免费预览 1 次 · 输卡密</span>`;
+        cloneBtn.textContent = `🎁 免费去水印复刻预览（约 50～60 秒）`;
+      } else {
+        pill.classList.remove('unlocked');
+        pill.innerHTML = `<span>💬 购买 / 输入卡密</span>`;
+        cloneBtn.textContent = `🎟️ 免费预览已用完 · 购买或输入卡密继续复刻`;
+      }
+    }
+
+    function normalizeCardCodeInput(raw) {
+      if (!raw) return '';
+      const half = String(raw).replace(/[\uFF01-\uFF5E]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)).replace(/\u3000/g, ' ');
+      const upper = half.toUpperCase().trim();
+      const lfMatch = upper.match(/LF-[A-Z0-9]{6}/);
+      if (lfMatch) return lfMatch[0];
+      return upper.split(/[\r\n]+/)[0].replace(/[^A-Z0-9_-]/g, '');
+    }
+
+    function openCardModal(isExhausted, fromExport = false) {
+      state.pendingExportAfterCard = Boolean(fromExport);
+      updateActiveCardModalBar();
+      const hint = document.getElementById('cardHint');
+      if (hint) { hint.style.color = ''; hint.className = 'hint'; hint.textContent = ''; }
+      document.getElementById('cardModalTitle').textContent = isExhausted
+        ? '🎁 剩余次数不足 · 请购买或输入卡密'
+        : '🎟️ 购买 / 输入卡密解锁无水印';
+      openModal('cardModal');
+    }
+
+    function bindCardCode() {
+      if (state.verifyingCard) return;
+      const inp = document.getElementById('cardInput');
+      const code = normalizeCardCodeInput(inp ? inp.value : '');
+      if (inp && code) inp.value = code;
+      if (inp) inp.blur();
+      if (!code) {
+        const hint = document.getElementById('cardHint');
+        hint.style.color = '';
+        hint.className = 'hint err';
+        hint.textContent = '❌ 请先在输入框粘贴您的卡密';
+        return;
+      }
+      refreshQuota(code, false);
+    }
+
+    async function resetLocalFree() {
+      await fetch(`${API_BASE}/api/reset-free`, { method: 'POST' });
+      await clearWorkspaceIDB();
+      try { localStorage.removeItem(FREE_USED_LOCAL_KEY); } catch (e) {}
+      try { document.cookie = 'pyq_free_used=; max-age=0; path=/'; } catch (e) {}
+      state.pollToken = (state.pollToken || 0) + 1;
+      state.busy = false;
+      state.hasWork = false;
+      state.workTs = 0;
+      state.photoSlots = null;
+      state.baseMasterDataUrl = null;
+      state.currentWorkUnlocked = false;
+      state.croppedRefDataUrl = null;
+      state.userTilePhotos = Array(9).fill(null);
+      document.getElementById('step2Card').style.display = 'none';
+      document.getElementById('cloneEmptyPrompt').style.display = 'block';
+      document.getElementById('cloneLoadedPrompt').style.display = 'none';
+      clearBoundCard();
+      showToast('已清空本地存档并重置 1 次免费预览');
+    }
+
+    function clearBoundCard() {
+      state.cardCode = '';
+      state.mode = 'free';
+      state.credits = 0;
+      localStorage.removeItem('pyq_card_code');
+      document.getElementById('cardInput').value = '';
+      updateActiveCardModalBar();
+      refreshQuota('', true);
+      showToast('已退出当前卡密');
+    }
+
+    async function handleExportNineGrid() {
+      if (!state.hasWork) {
+        showToast('请先在上方第 1 步上传九宫格截图生成后，再保存切图');
+        return;
+      }
+      if (state.currentWorkUnlocked) {
+        await doOpenCleanExportModal();
+        return;
+      }
+      if (state.mode === 'card' && state.cardCode && state.credits > 0) {
+        try {
+          const res = await fetch(`${API_BASE}/api/consume-export`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+            body: JSON.stringify({ code: state.cardCode, did: DEVICE_ID })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            state.credits = 0;
+            state.mode = 'free';
+            updateQuotaUI();
+            renderInteractiveNineGrid();
+            openCardModal(true, true);
+            return;
+          }
+          state.credits = typeof data.credits === 'number' ? data.credits : 0;
+          state.currentWorkUnlocked = true;
+          updateQuotaUI();
+          renderInteractiveNineGrid();
+          await saveWorkspaceToIDB();
+          await doOpenCleanExportModal();
+          return;
+        } catch (e) {
+          showToast('连接服务失败，请稍后重试');
+          return;
+        }
+      }
+      openCardModal(Boolean(state.cardCode), true);
+    }
+
+    function renderExportGridCells(displayUrls) {
+      const box = document.getElementById('exportGrid9');
+      box.innerHTML = displayUrls.map((u, idx) => `
+        <div class="exp-cell" onclick="previewExportTile(${idx})">
+          <span class="exp-num">第 ${CIRCLED[idx]} 张</span>
+          <img src="${u}" alt="第${idx + 1}张" />
+        </div>
+      `).join('');
+    }
+
+    function previewExportTile(idx) {
+      const list = (state.exportHttpsUrls && state.exportHttpsUrls.length === 9) ? state.exportHttpsUrls : state.exportUrlsCache;
+      if (!list || !list.length) return;
+      if (typeof WeixinJSBridge !== 'undefined' && state.exportHttpsUrls.length === 9) {
+        WeixinJSBridge.invoke('imagePreview', {
+          current: state.exportHttpsUrls[idx] || state.exportHttpsUrls[0],
+          urls: state.exportHttpsUrls
+        });
+      }
+    }
+
+    function copyExportBrowserLink() {
+      if (!state.exportSid) {
+        showToast('⏳ 正在打包同步您换好的 9 张照片，请等 1 秒再点…');
+        return;
+      }
+      const shareUrl = `${location.origin}${location.pathname}?s=${state.exportSid}`;
+      try { history.replaceState(null, '', `?s=${state.exportSid}`); } catch (e) {}
+      copyText(shareUrl, '✅ 已复制专属同步链接！点右上角「···」在浏览器打开，或去手机浏览器粘贴打开即可一键批量下载 9 张！');
+    }
+
+    async function doOpenCleanExportModal() {
+      const urls = [];
+      const blobs = [];
+      for (let i = 0; i < 9; i++) {
+        const cv = renderTileCanvas(i, false);
+        // 840x840 high-quality JPEG (~95KB per tile) keeps 9-tile cloud bundle crisp & fast (<1s upload)
+        const expCv = document.createElement('canvas');
+        expCv.width = 840; expCv.height = 840;
+        const ectx = expCv.getContext('2d');
+        ectx.imageSmoothingQuality = 'high';
+        ectx.drawImage(cv, 0, 0, 840, 840);
+        urls.push(expCv.toDataURL('image/jpeg', 0.92));
+        const blob = await new Promise(r => expCv.toBlob(r, 'image/jpeg', 0.92));
+        blobs.push(blob);
+      }
+      state.exportUrlsCache = urls;
+      state.exportBlobsCache = blobs;
+      state.exportHttpsUrls = [];
+      state.exportSid = '';
+
+      renderExportGridCells(urls);
+      openModal('exportModal');
+
+      // Automatically stash the 9 finished swapped-photo tiles to cloud (1h TTL) and attach ?s=XXXXXX to URL!
+      try {
+        const copyBtn = document.getElementById('copyBrowserLinkBtn');
+        if (copyBtn) copyBtn.textContent = '⏳ 正在自动同步您换好的照片到下载链接…';
+        const { res, data } = await fetchJsonWithTimeout(`${API_BASE}/api/export-stash`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+          body: JSON.stringify({ tiles: urls })
+        }, 20000);
+        if (res.ok && data && data.ok && data.sid) {
+          state.exportSid = data.sid;
+          state.exportHttpsUrls = urls.map((_, idx) => `${API_BASE}/api/export-tile?s=${encodeURIComponent(data.sid)}&i=${idx}`);
+          try { history.replaceState(null, '', `?s=${data.sid}`); } catch (e) {}
+          // Upgrade <img> elements to real HTTPS .jpg URLs for 100% reliable mobile long-press & native preview!
+          renderExportGridCells(state.exportHttpsUrls);
+          if (copyBtn) copyBtn.textContent = '📋 复制专属同步链接（或直接点右上角 ··· 在浏览器打开）';
+        }
+      } catch (e) {}
+    }
+
+    async function saveAllNineSmart() {
+      // 1. Inside in-app chat WebView: launch native full-screen swipe viewer with bottom-right Save button!
+      if (IS_INAPP_WEBVIEW && typeof WeixinJSBridge !== 'undefined') {
+        if (state.exportHttpsUrls.length === 9) {
+          WeixinJSBridge.invoke('imagePreview', {
+            current: state.exportHttpsUrls[0],
+            urls: state.exportHttpsUrls
+          });
+          showToast('👆 已打开全屏大图：点右下角保存按钮，左右滑即可快速存完 9 张！');
+          return;
+        }
+      }
+
+      // 2. System Share Sheet batch save to Photos album (iOS Safari / modern browsers -> 1-tap "存储 9 张图像")
+      try {
+        if (!IS_INAPP_WEBVIEW && navigator.canShare && state.exportBlobsCache.length === 9) {
+          const files = state.exportBlobsCache.map((b, i) => new File([b], `九宫格-0${i + 1}.jpg`, { type: 'image/jpeg' }));
+          if (navigator.canShare({ files })) {
+            await navigator.share({
+              files,
+              title: '九宫格高清切图'
+            });
+            showToast('✅ 请在弹出的系统菜单中点击「存储 9 张图像」即可存入相册！');
+            return;
+          }
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+
+      // 3. Real HTTPS attachment file downloads (works in Android/iOS system browsers!)
+      const dlList = (state.exportSid && state.exportUrlsCache.length === 9)
+        ? state.exportUrlsCache.map((_, i) => `${API_BASE}/api/export-tile?s=${encodeURIComponent(state.exportSid)}&i=${i}&dl=1`)
+        : state.exportUrlsCache;
+
+      for (let i = 0; i < dlList.length; i++) {
+        const a = document.createElement('a');
+        a.href = dlList[i];
+        a.download = `九宫格-0${i + 1}.jpg`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        await sleep(320);
+      }
+      showToast(IS_INAPP_WEBVIEW
+        ? '💡 聊天窗口内请直接长按下方每张图片存入相册，或点右上角「···」在浏览器打开批量下载'
+        : '✅ 已按 ①～⑨ 顺序连续下载全部 9 张切图！');
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    function showToast(text) {
+      const t = document.getElementById('toast');
+      t.textContent = text;
+      t.classList.add('show');
+      clearTimeout(t._t);
+      t._t = setTimeout(() => t.classList.remove('show'), 2900);
+    }
+
+    init();
+  </script>
+</body>
+</html>
