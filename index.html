@@ -647,6 +647,15 @@
         📲 一键批量保存 ①～⑨ 全部图片（9张）
       </button>
 
+      <div id="stepDlBox" style="display:none;margin-top:8px;padding:8px 10px;border-radius:10px;background:#101018;border:1px solid rgba(245,185,66,0.4);">
+        <div style="font-size:11.5px;color:#dcdce8;margin-bottom:6px;">
+          💡 若您的自带浏览器每次只弹 1 张下载确认框，点下方按钮顺次存完（或直接点下面任意单张图秒下）：
+        </div>
+        <button type="button" class="btn btn-sm" id="nextSingleDlBtn" style="width:100%;background:rgba(7,193,96,0.18);border-color:#07c160;color:#6bf2a8;font-size:13px;padding:8px;" onclick="downloadNextSingleTile()">
+          ⬇️ 顺次保存第 ② 张（2/9）
+        </button>
+      </div>
+
       <div class="export-grid9" id="exportGrid9"></div>
     </div>
   </div>
@@ -658,6 +667,7 @@
     const API_BASE = 'https://api-pyq.songwany.com';
     const CIRCLED = ['①','②','③','④','⑤','⑥','⑦','⑧','⑨'];
     const IS_INAPP_WEBVIEW = /MicroMessenger|QQ\/|XHS|BytedanceWebview|Weibo/i.test(navigator.userAgent || '');
+    const IS_IOS_DEVICE = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
     const PENDING_TASK_KEY = 'pyq_pending_task_v4';
     const FREE_USED_LOCAL_KEY = 'pyq_free_used_v1';
 
@@ -800,6 +810,9 @@
       exportHttpsUrls: [],
       exportSid: '',
       exportBlobsCache: [],
+      exportBlobObjUrls: [],
+      downloadedTiles: Array(9).fill(false),
+      nextDlIdx: 1,
       busy: false,
       pollToken: 0,
       lastPollBeat: 0,
@@ -1049,12 +1062,13 @@
         state.exportSid = cleanSid;
         state.exportUrlsCache = data.tiles;
         state.exportHttpsUrls = data.tiles.map((_, idx) => `${API_BASE}/api/export-tile?s=${encodeURIComponent(cleanSid)}&i=${idx}`);
-        state.exportBlobsCache = await Promise.all(data.tiles.map(async u => (await fetch(u)).blob()));
+        state.exportBlobsCache = data.tiles.map(u => dataUrlToBlob(u));
+        rebuildExportBlobObjectUrls(state.exportBlobsCache);
 
         document.getElementById('step2Card').style.display = 'block';
         document.getElementById('previewTagLabel').textContent = '✅ 已同步您的全部无水印成品';
         renderInteractiveNineGrid();
-        renderExportGridCells(state.exportHttpsUrls);
+        renderExportGridCells(IS_INAPP_WEBVIEW ? state.exportHttpsUrls : state.exportBlobObjUrls);
         openModal('exportModal');
         showToast('🎉 已同步全部 9 张成品！点按钮即可一键批量下载');
         return true;
@@ -1524,11 +1538,18 @@
       const src = state.croppedRefDataUrl || state.baseMasterDataUrl;
       if (!src || !src.startsWith('data:image/')) return;
       try {
+        // Shrink to tiny 320x320 JPEG (~16KB) so vision model responds in ~1s without ever timing out or refunding!
+        const im = await loadImageAsync(src);
+        const cv = document.createElement('canvas');
+        cv.width = 320; cv.height = 320;
+        cv.getContext('2d').drawImage(im, 0, 0, 320, 320);
+        const tinyDataUrl = cv.toDataURL('image/jpeg', 0.76);
+
         const { res, data } = await fetchJsonWithTimeout(`${API_BASE}/api/detect-slots`, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-          body: JSON.stringify({ image: src })
-        }, 15000);
+          body: JSON.stringify({ image: tinyDataUrl })
+        }, 18000);
         if (res.ok && data && data.ok && Array.isArray(data.slots)) {
           state.photoSlots = data.slots;
           updateBatchPillUI();
@@ -2606,11 +2627,82 @@
       openCardModal(Boolean(state.cardCode), true);
     }
 
+    function dataUrlToBlob(dataUrl) {
+      const parts = String(dataUrl || '').split(',');
+      const mimeMatch = (parts[0] || '').match(/:(.*?);/);
+      const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+      const bin = atob(parts[1] || '');
+      const len = bin.length;
+      const arr = new Uint8Array(len);
+      for (let i = 0; i < len; i++) arr[i] = bin.charCodeAt(i);
+      return new Blob([arr], { type: mime });
+    }
+
+    function rebuildExportBlobObjectUrls(blobs) {
+      if (Array.isArray(state.exportBlobObjUrls)) {
+        for (let i = 0; i < state.exportBlobObjUrls.length; i++) {
+          try { if (state.exportBlobObjUrls[i]) URL.revokeObjectURL(state.exportBlobObjUrls[i]); } catch (e) {}
+        }
+      }
+      state.exportBlobObjUrls = (blobs || []).map(b => URL.createObjectURL(b));
+      state.downloadedTiles = Array(9).fill(false);
+      state.nextDlIdx = 0;
+      const stepBox = document.getElementById('stepDlBox');
+      if (stepBox) stepBox.style.display = 'none';
+    }
+
+    function triggerSingleBlobDownload(idx) {
+      const objUrl = state.exportBlobObjUrls && state.exportBlobObjUrls[idx];
+      const fallbackUrl = state.exportUrlsCache && state.exportUrlsCache[idx];
+      const href = objUrl || fallbackUrl;
+      if (!href) return;
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = `九宫格-0${idx + 1}.jpg`;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { try { document.body.removeChild(a); } catch (e) {} }, 120);
+      state.downloadedTiles[idx] = true;
+      const badge = document.getElementById('expBadge_' + idx);
+      if (badge) {
+        badge.textContent = `✅ 第 ${CIRCLED[idx]} 张`;
+        badge.style.color = '#5bf5a3';
+      }
+    }
+
+    function updateNextSingleDlButtonUI() {
+      const btn = document.getElementById('nextSingleDlBtn');
+      if (!btn) return;
+      let next = -1;
+      for (let i = 0; i < 9; i++) {
+        const cand = (state.nextDlIdx + i) % 9;
+        if (!state.downloadedTiles[cand]) { next = cand; break; }
+      }
+      if (next === -1) {
+        state.nextDlIdx = 0;
+        btn.textContent = '🎉 ①～⑨ 全部 9 张已点完！（点下面任意图可重下）';
+      } else {
+        state.nextDlIdx = next;
+        btn.textContent = `⬇️ 顺次保存第 ${CIRCLED[next]} 张（${next + 1}/9）`;
+      }
+    }
+
+    function downloadNextSingleTile() {
+      const idx = state.nextDlIdx || 0;
+      triggerSingleBlobDownload(idx);
+      state.nextDlIdx = (idx + 1) % 9;
+      updateNextSingleDlButtonUI();
+      showToast(`📥 已触发下载第 ${CIRCLED[idx]} 张（九宫格-0${idx + 1}.jpg）`);
+    }
+
     function renderExportGridCells(displayUrls) {
       const box = document.getElementById('exportGrid9');
+      const clickTip = IS_INAPP_WEBVIEW ? '' : '<span style="position:absolute;bottom:3px;right:4px;z-index:2;background:rgba(0,0,0,0.68);color:#ddd;font-size:9.5px;padding:1px 5px;border-radius:4px;pointer-events:none;">点此下载</span>';
       box.innerHTML = displayUrls.map((u, idx) => `
         <div class="exp-cell" onclick="previewExportTile(${idx})">
-          <span class="exp-num">第 ${CIRCLED[idx]} 张</span>
+          <span class="exp-num" id="expBadge_${idx}">第 ${CIRCLED[idx]} 张</span>
+          ${clickTip}
           <img src="${u}" alt="第${idx + 1}张" />
         </div>
       `).join('');
@@ -2624,6 +2716,13 @@
           current: state.exportHttpsUrls[idx] || state.exportHttpsUrls[0],
           urls: state.exportHttpsUrls
         });
+        return;
+      }
+      if (!IS_INAPP_WEBVIEW) {
+        triggerSingleBlobDownload(idx);
+        state.nextDlIdx = (idx + 1) % 9;
+        updateNextSingleDlButtonUI();
+        showToast(`📥 已下载第 ${CIRCLED[idx]} 张（九宫格-0${idx + 1}.jpg）`);
       }
     }
 
@@ -2642,25 +2741,24 @@
       const blobs = [];
       for (let i = 0; i < 9; i++) {
         const cv = renderTileCanvas(i, false);
-        // 840x840 high-quality JPEG (~95KB per tile) keeps 9-tile cloud bundle crisp & fast (<1s upload)
         const expCv = document.createElement('canvas');
         expCv.width = 840; expCv.height = 840;
         const ectx = expCv.getContext('2d');
         ectx.imageSmoothingQuality = 'high';
         ectx.drawImage(cv, 0, 0, 840, 840);
-        urls.push(expCv.toDataURL('image/jpeg', 0.92));
-        const blob = await new Promise(r => expCv.toBlob(r, 'image/jpeg', 0.92));
-        blobs.push(blob);
+        const u = expCv.toDataURL('image/jpeg', 0.92);
+        urls.push(u);
+        blobs.push(dataUrlToBlob(u));
       }
       state.exportUrlsCache = urls;
       state.exportBlobsCache = blobs;
+      rebuildExportBlobObjectUrls(blobs);
       state.exportHttpsUrls = [];
       state.exportSid = '';
 
-      renderExportGridCells(urls);
+      renderExportGridCells(IS_INAPP_WEBVIEW ? urls : state.exportBlobObjUrls);
       openModal('exportModal');
 
-      // Automatically stash the 9 finished swapped-photo tiles to cloud (1h TTL) and attach ?s=XXXXXX to URL!
       try {
         const copyBtn = document.getElementById('copyBrowserLinkBtn');
         if (copyBtn) copyBtn.textContent = '⏳ 正在自动同步您换好的照片到下载链接…';
@@ -2673,8 +2771,9 @@
           state.exportSid = data.sid;
           state.exportHttpsUrls = urls.map((_, idx) => `${API_BASE}/api/export-tile?s=${encodeURIComponent(data.sid)}&i=${idx}`);
           try { history.replaceState(null, '', `?s=${data.sid}`); } catch (e) {}
-          // Upgrade <img> elements to real HTTPS .jpg URLs for 100% reliable mobile long-press & native preview!
-          renderExportGridCells(state.exportHttpsUrls);
+          if (IS_INAPP_WEBVIEW) {
+            renderExportGridCells(state.exportHttpsUrls);
+          }
           if (copyBtn) copyBtn.textContent = '📋 复制专属同步链接（或直接点右上角 ··· 在浏览器打开）';
         }
       } catch (e) {}
@@ -2693,9 +2792,9 @@
         }
       }
 
-      // 2. System Share Sheet batch save to Photos album (iOS Safari / modern browsers -> 1-tap "存储 9 张图像")
+      // 2. iOS Safari System Share Sheet -> 1-tap "存储 9 张图像" directly into iPhone Photos!
       try {
-        if (!IS_INAPP_WEBVIEW && navigator.canShare && state.exportBlobsCache.length === 9) {
+        if (!IS_INAPP_WEBVIEW && IS_IOS_DEVICE && navigator.canShare && state.exportBlobsCache.length === 9) {
           const files = state.exportBlobsCache.map((b, i) => new File([b], `九宫格-0${i + 1}.jpg`, { type: 'image/jpeg' }));
           if (navigator.canShare({ files })) {
             await navigator.share({
@@ -2710,23 +2809,31 @@
         if (err && err.name === 'AbortError') return;
       }
 
-      // 3. Real HTTPS attachment file downloads (works in Android/iOS system browsers!)
-      const dlList = (state.exportSid && state.exportUrlsCache.length === 9)
-        ? state.exportUrlsCache.map((_, i) => `${API_BASE}/api/export-tile?s=${encodeURIComponent(state.exportSid)}&i=${i}&dl=1`)
-        : state.exportUrlsCache;
+      // 3. Same-origin local Blob ObjectURL downloads (0ms local memory, never cancelled by cross-origin navigation!)
+      if (!IS_INAPP_WEBVIEW) {
+        if (!state.exportBlobObjUrls || state.exportBlobObjUrls.length !== 9) {
+          rebuildExportBlobObjectUrls(state.exportBlobsCache);
+        }
+        // Reveal sequential helper bar in case strict Android OEM browser pops up 1-file confirmation sheet
+        const stepBox = document.getElementById('stepDlBox');
+        if (stepBox) stepBox.style.display = 'block';
+        state.downloadedTiles[0] = true;
+        state.nextDlIdx = 1;
+        updateNextSingleDlButtonUI();
 
-      for (let i = 0; i < dlList.length; i++) {
-        const a = document.createElement('a');
-        a.href = dlList[i];
-        a.download = `九宫格-0${i + 1}.jpg`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        await sleep(320);
+        for (let i = 0; i < 9; i++) {
+          triggerSingleBlobDownload(i);
+          await sleep(420);
+        }
+        // Reset badges 2..9 to let sequential button step from ② if user's OEM browser only accepted #1!
+        state.downloadedTiles = [true, false, false, false, false, false, false, false, false];
+        state.nextDlIdx = 1;
+        updateNextSingleDlButtonUI();
+        showToast('✅ 已发起 9 张批量下载！若浏览器每次只弹 1 张确认框，连点下方绿框按钮即可顺次存完 ②～⑨！');
+        return;
       }
-      showToast(IS_INAPP_WEBVIEW
-        ? '💡 聊天窗口内请直接长按下方每张图片存入相册，或点右上角「···」在浏览器打开批量下载'
-        : '✅ 已按 ①～⑨ 顺序连续下载全部 9 张切图！');
+
+      showToast('💡 聊天窗口内请直接长按下方每张图片存入相册，或点右上角「···」在浏览器打开下载');
     }
 
     function openModal(id) { document.getElementById(id).classList.add('open'); }
