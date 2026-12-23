@@ -185,6 +185,9 @@
       aspect-ratio: 1 / 1; background: #08080b; position: relative;
       overflow: hidden; cursor: pointer; border: 2px solid transparent;
     }
+    .cell.is-slot {
+      border-color: rgba(245, 185, 66, 0.72);
+    }
     .cell.has-photo {
       touch-action: none;
       user-select: none;
@@ -804,6 +807,9 @@
       cropPanX: 0,
       cropPanY: 0,
       croppedRefDataUrl: null,
+      tinyRefDataUrl: null,
+      preDetectedSlots: null,
+      preDetectToken: 0,
 
       exportUrlsCache: [],
       exportHttpsUrls: [],
@@ -1568,7 +1574,7 @@
         const hasPhoto = Boolean(state.userTilePhotos[idx]);
         const isDetectedSlot = slotSet.has(idx);
         const cell = document.createElement('div');
-        cell.className = 'cell' + (hasPhoto ? ' has-photo' : '') + (state.selectedTile === idx ? ' selected' : '');
+        cell.className = 'cell' + (hasPhoto ? ' has-photo' : (isDetectedSlot ? ' is-slot' : '')) + (state.selectedTile === idx ? ' selected' : '');
         const tileCv = renderTileCanvas(idx, true);
         cell.appendChild(tileCv);
 
@@ -2045,12 +2051,34 @@
       octx.drawImage(img, dx, dy, dw, dh);
 
       state.croppedRefDataUrl = out.toDataURL('image/jpeg', 0.88);
+      const tinyCv = document.createElement('canvas');
+      tinyCv.width = 320; tinyCv.height = 320;
+      tinyCv.getContext('2d').drawImage(out, 0, 0, 320, 320);
+      state.tinyRefDataUrl = tinyCv.toDataURL('image/jpeg', 0.78);
+      state.preDetectedSlots = null;
+      preDetectCroppedSlots(state.tinyRefDataUrl);
+
       document.getElementById('croppedThumbImg').src = state.croppedRefDataUrl;
       document.getElementById('cloneEmptyPrompt').style.display = 'none';
       document.getElementById('cloneLoadedPrompt').style.display = 'flex';
       closeModal('cropModal');
       saveWorkspaceToIDB();
       showToast('✅ 九宫格区域已选好！点下方按钮开始去水印复刻');
+    }
+
+    async function preDetectCroppedSlots(tinyDataUrl) {
+      if (!tinyDataUrl) return;
+      const tok = (state.preDetectToken = (state.preDetectToken || 0) + 1);
+      try {
+        const { res, data } = await fetchJsonWithTimeout(`${API_BASE}/api/detect-slots`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+          body: JSON.stringify({ image: tinyDataUrl })
+        }, 14000);
+        if (tok === state.preDetectToken && res.ok && data && data.ok && Array.isArray(data.slots)) {
+          state.preDetectedSlots = data.slots;
+        }
+      } catch (e) {}
     }
 
     function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
@@ -2131,6 +2159,8 @@
           headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
           body: JSON.stringify({
             image: state.croppedRefDataUrl,
+            tinyImage: state.tinyRefDataUrl || null,
+            photoSlots: Array.isArray(state.preDetectedSlots) ? state.preDetectedSlots : null,
             code: state.mode === 'card' ? state.cardCode : '',
             reqId: ref.reqId,
             did: DEVICE_ID
@@ -2305,7 +2335,9 @@
           const img = await loadImageAsync(dataUrl);
           state.baseMasterDataUrl = dataUrl;
           state.currentWorkUnlocked = paidByCard;
-          state.photoSlots = Array.isArray(stData.photoSlots) ? stData.photoSlots : null;
+          state.photoSlots = Array.isArray(stData.photoSlots)
+            ? stData.photoSlots
+            : (Array.isArray(state.preDetectedSlots) ? state.preDetectedSlots : null);
           state.userTilePhotos = Array(9).fill(null);
           state.hasWork = true;
           state.workTs = Date.now();
