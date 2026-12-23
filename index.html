@@ -188,6 +188,36 @@
     .cell.is-slot {
       border-color: rgba(245, 185, 66, 0.72);
     }
+    .tpl-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;
+    }
+    .tpl-item {
+      position: relative; border-radius: 10px; overflow: hidden; cursor: pointer;
+      background: #101017; border: 1.5px solid #2b2b3d;
+    }
+    .tpl-item.active {
+      border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold);
+    }
+    .tpl-item img {
+      width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block;
+    }
+    .tpl-tag {
+      font-size: 10.5px; font-weight: 700; color: #ececf4; text-align: center;
+      padding: 4px 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      background: #14141d;
+    }
+    .tpl-badge {
+      position: absolute; top: 4px; left: 4px;
+      background: rgba(0, 0, 0, 0.68); color: #ffd984;
+      font-size: 9.5px; font-weight: 800; padding: 1px 5px; border-radius: 4px;
+    }
+    .or-divider {
+      display: flex; align-items: center; gap: 8px; margin: 12px 0 10px;
+      color: var(--muted); font-size: 11.5px; font-weight: 700;
+    }
+    .or-divider::before, .or-divider::after {
+      content: ""; flex: 1; height: 1px; background: #29293a;
+    }
     .cell.has-photo {
       touch-action: none;
       user-select: none;
@@ -432,15 +462,45 @@
       </div>
     </div>
 
-    <!-- STEP 1: Clean Upload & Generate Card (No distracting fake demo grid below!) -->
+    <!-- STEP 1: Zero-Lag Built-in Original Templates + Custom Screenshot Upload -->
     <section class="card" id="step1Card" style="border-color:rgba(245,185,66,0.45);">
-      <div class="sec-head">
-        <div class="sec-title"><span class="step-num">第1步</span>上传九宫格截图 · 去水印变超清</div>
+      <div class="sec-head" style="margin-bottom:8px;">
+        <div class="sec-title"><span class="step-num">方式A</span>2027 热门跨年同款（点选秒做 · 免排队）</div>
+      </div>
+      <div class="tpl-grid" id="builtinTplGrid">
+        <div class="tpl-item" data-tpl="t5" onclick="selectBuiltinTemplate('t5')">
+          <span class="tpl-badge">换1~3图</span>
+          <img src="./templates/t5_thumb.jpg" loading="lazy" decoding="async" alt="平平安安花环" />
+          <div class="tpl-tag">平平安安·2027</div>
+        </div>
+        <div class="tpl-item" data-tpl="t1" onclick="selectBuiltinTemplate('t1')">
+          <span class="tpl-badge">换1~3图</span>
+          <img src="./templates/t1_thumb.jpg" loading="lazy" decoding="async" alt="红金丝带礼盒" />
+          <div class="tpl-tag">红金丝带·万事胜意</div>
+        </div>
+        <div class="tpl-item" data-tpl="t2" onclick="selectBuiltinTemplate('t2')">
+          <span class="tpl-badge">右列3图</span>
+          <img src="./templates/t2_thumb.jpg" loading="lazy" decoding="async" alt="黑金烟花2027" />
+          <div class="tpl-tag">黑金烟花·你好2027</div>
+        </div>
+        <div class="tpl-item" data-tpl="t4" onclick="selectBuiltinTemplate('t4')">
+          <span class="tpl-badge">正中1图</span>
+          <img src="./templates/t4_thumb.jpg" loading="lazy" decoding="async" alt="珍珠星环2027" />
+          <div class="tpl-tag">珍珠星环·Hello2027</div>
+        </div>
+        <div class="tpl-item" data-tpl="t3" onclick="selectBuiltinTemplate('t3')">
+          <span class="tpl-badge">左列3图</span>
+          <img src="./templates/t3_thumb.jpg" loading="lazy" decoding="async" alt="朱红洒金平安喜乐" />
+          <div class="tpl-tag">朱红洒金·平安喜乐</div>
+        </div>
+        <div class="tpl-item" data-tpl="t6" onclick="selectBuiltinTemplate('t6')">
+          <span class="tpl-badge">纯字免图</span>
+          <img src="./templates/t6_thumb.jpg" loading="lazy" decoding="async" alt="满幅国潮你好2027" />
+          <div class="tpl-tag">满幅烟花·你好2027</div>
+        </div>
       </div>
 
-      <div class="guide-banner">
-        💡 <b>使用超简单</b>：去搜你喜欢的任意九宫格配图（带水印也没关系）➔ 截图上传到这里 ➔ 自动无痕去水印变成 2K 超清九宫格！
-      </div>
+      <div class="or-divider"><span>或者 · 方式B：上传任意九宫格截图去水印复刻</span></div>
 
       <div class="upload-box" onclick="document.getElementById('refScreenshotInput').click()">
         <input type="file" id="refScreenshotInput" accept="image/*" style="display:none" onchange="openScreenshotCropper(event)" />
@@ -793,6 +853,7 @@
       hasWork: false,
       baseMasterDataUrl: null,
       currentWorkUnlocked: false,
+      activeBuiltinId: '',
 
       captionCat: 'newyear',
       captionIdx: 0,
@@ -909,6 +970,7 @@
         const payload = {
           baseDataUrl: state.baseMasterDataUrl || null,
           currentWorkUnlocked: Boolean(state.currentWorkUnlocked),
+          activeBuiltinId: state.activeBuiltinId || '',
           croppedRefDataUrl: state.croppedRefDataUrl || null,
           photoSlots: Array.isArray(state.photoSlots) ? state.photoSlots : null,
           userPhotos,
@@ -980,6 +1042,8 @@
           const baseImg = await loadImageAsync(saved.baseDataUrl);
           state.baseMasterDataUrl = saved.baseDataUrl;
           state.currentWorkUnlocked = Boolean(saved.currentWorkUnlocked);
+          state.activeBuiltinId = saved.activeBuiltinId || '';
+          syncBuiltinHighlightUI();
           state.photoSlots = Array.isArray(saved.photoSlots) ? saved.photoSlots : null;
           state.workTs = saved.workTs || saved.ts || 0;
           state.userTilePhotos = Array(9).fill(null);
@@ -2083,8 +2147,99 @@
 
     function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
+    const BUILTIN_TEMPLATES = {
+      t5: { id: 't5', name: '平平安安·2027', url: './templates/t5.jpg', slots: [3, 4, 5] },
+      t1: { id: 't1', name: '红金丝带·万事胜意', url: './templates/t1.jpg', slots: [3, 4, 5] },
+      t2: { id: 't2', name: '黑金烟花·你好2027', url: './templates/t2.jpg', slots: [2, 5, 8] },
+      t4: { id: 't4', name: '珍珠星环·Hello2027', url: './templates/t4.jpg', slots: [4] },
+      t3: { id: 't3', name: '朱红洒金·平安喜乐', url: './templates/t3.jpg', slots: [0, 3, 6] },
+      t6: { id: 't6', name: '满幅烟花·你好2027', url: './templates/t6.jpg', slots: [] }
+    };
+    const builtinDataUrlCache = {};
+    const UNLOCKED_TPL_STORAGE_KEY = 'pyq_unlocked_tpls_v1';
+
+    function isBuiltinTplUnlocked(id) {
+      try {
+        const m = JSON.parse(localStorage.getItem(UNLOCKED_TPL_STORAGE_KEY) || '{}');
+        return Boolean(m && m[id]);
+      } catch (e) { return false; }
+    }
+
+    function markBuiltinTplUnlocked(id) {
+      if (!id) return;
+      try {
+        const m = JSON.parse(localStorage.getItem(UNLOCKED_TPL_STORAGE_KEY) || '{}') || {};
+        m[id] = true;
+        localStorage.setItem(UNLOCKED_TPL_STORAGE_KEY, JSON.stringify(m));
+      } catch (e) {}
+    }
+
+    function syncBuiltinHighlightUI() {
+      const items = document.querySelectorAll('#builtinTplGrid .tpl-item');
+      for (let i = 0; i < items.length; i++) {
+        items[i].classList.toggle('active', items[i].getAttribute('data-tpl') === state.activeBuiltinId);
+      }
+    }
+
+    async function selectBuiltinTemplate(tplId) {
+      if (state.busy) {
+        showToast('当前正在生成中，请稍候…');
+        return;
+      }
+      const tpl = BUILTIN_TEMPLATES[tplId];
+      if (!tpl) return;
+      if (state.hasWork && !state.activeBuiltinId) {
+        if (!confirm('切换到该同款模板将替换当前画面（可随时重新上传），确定切换吗？')) return;
+      }
+
+      // Preserve user's already-picked selfies so they can try different templates in 1 tap!
+      const prevPhotos = [];
+      for (let i = 0; i < 9; i++) {
+        if (state.userTilePhotos[i]) prevPhotos.push(state.userTilePhotos[i]);
+      }
+
+      try {
+        let dataUrl = builtinDataUrlCache[tplId];
+        if (!dataUrl) {
+          showToast('⏳ 正在加载高清模板…');
+          dataUrl = await downloadAsDataUrl(tpl.url);
+          builtinDataUrlCache[tplId] = dataUrl;
+        }
+        const img = await loadImageAsync(dataUrl);
+        state.activeBuiltinId = tplId;
+        state.baseMasterDataUrl = dataUrl;
+        state.currentWorkUnlocked = isBuiltinTplUnlocked(tplId);
+        state.photoSlots = tpl.slots.slice();
+        state.userTilePhotos = Array(9).fill(null);
+        for (let k = 0; k < tpl.slots.length && k < prevPhotos.length; k++) {
+          state.userTilePhotos[tpl.slots[k]] = prevPhotos[k];
+        }
+        state.hasWork = true;
+        state.workTs = Date.now();
+        syncBuiltinHighlightUI();
+
+        document.getElementById('step2Card').style.display = 'block';
+        document.getElementById('previewTagLabel').textContent = '⚡ 同款模板已就绪（点格子换照片）';
+        updateQuotaUI();
+        updateBatchPillUI();
+        updateAdjustBoxUI();
+        sliceFull3x3Image(img);
+        await saveWorkspaceToIDB();
+
+        setTimeout(() => {
+          document.getElementById('step2Card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 80);
+
+        showToast(tpl.slots.length > 0
+          ? `✅ 已选「${tpl.name}」！直接点金框格子换你的照片`
+          : `✅ 已选「${tpl.name}」！可直接保存或点任意格加照片`);
+      } catch (e) {
+        showToast('❌ 模板加载失败，请检查网络重试');
+      }
+    }
+
     function getEffectiveFreeCredits() {
-      if (isLocalFreeUsed() || state.hasWork) return 0;
+      if (isLocalFreeUsed() || (state.hasWork && !state.activeBuiltinId)) return 0;
       return state.freeCredits;
     }
 
@@ -2333,6 +2488,8 @@
           }
 
           const img = await loadImageAsync(dataUrl);
+          state.activeBuiltinId = '';
+          syncBuiltinHighlightUI();
           state.baseMasterDataUrl = dataUrl;
           state.currentWorkUnlocked = paidByCard;
           state.photoSlots = Array.isArray(stData.photoSlots)
@@ -2385,6 +2542,8 @@
         const fullUrl = lastWork.mediaUrl.startsWith('http') ? lastWork.mediaUrl : `${API_BASE}${lastWork.mediaUrl}`;
         const dataUrl = await downloadAsDataUrl(fullUrl);
         const img = await loadImageAsync(dataUrl);
+        state.activeBuiltinId = '';
+        syncBuiltinHighlightUI();
         state.baseMasterDataUrl = dataUrl;
         state.currentWorkUnlocked = Boolean(lastWork.paidByCard);
         state.photoSlots = Array.isArray(lastWork.photoSlots) ? lastWork.photoSlots : null;
@@ -2597,6 +2756,9 @@
       state.photoSlots = null;
       state.baseMasterDataUrl = null;
       state.currentWorkUnlocked = false;
+      state.activeBuiltinId = '';
+      syncBuiltinHighlightUI();
+      try { localStorage.removeItem(UNLOCKED_TPL_STORAGE_KEY); } catch (e) {}
       state.croppedRefDataUrl = null;
       state.userTilePhotos = Array(9).fill(null);
       document.getElementById('step2Card').style.display = 'none';
@@ -2644,6 +2806,7 @@
           }
           state.credits = typeof data.credits === 'number' ? data.credits : 0;
           state.currentWorkUnlocked = true;
+          if (state.activeBuiltinId) markBuiltinTplUnlocked(state.activeBuiltinId);
           updateQuotaUI();
           renderInteractiveNineGrid();
           await saveWorkspaceToIDB();
